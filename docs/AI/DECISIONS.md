@@ -1,6 +1,7 @@
 # Architecture Decisions Record (ADR) — FaithLink Backend
 
 ## Active
+D-016 | 2026-12-28 | gpt-6-sol | Use one Free schema-only development branch and a separate faithlink_test database for integration work | User approved one required Free compute and no production data copy | active
 D-014 | 2026-12-28 | gpt-6-sol | Commit the current security task before starting another task | User instruction | active
 D-015 | 2026-12-28 | gpt-6-sol | Run church integration writes only on a dedicated test database and auth setup | Current environment points to a non-test branch | active
 
