@@ -2,6 +2,7 @@
 
 ## Active
 D-016 | 2026-12-28 | gpt-6-sol | Use one Free schema-only development branch and a separate faithlink_test database for integration work | User approved one required Free compute and no production data copy | active
+D-017 | 2026-12-28 | gpt-6-astra | Use a test-only current-schema Drizzle baseline and ephemeral local JWKS for church route tests | Original journal omits later schema and tests must not use real Auth users or alter production migrations | active
 D-014 | 2026-12-28 | gpt-6-sol | Commit the current security task before starting another task | User instruction | active
 D-015 | 2026-12-28 | gpt-6-sol | Run church integration writes only on a dedicated test database and auth setup | Current environment points to a non-test branch | active
 

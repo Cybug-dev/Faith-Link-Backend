@@ -1,7 +1,10 @@
 {
   "scripts": {
     "dev": "neon dev",
-    "db:check:test": "node scripts/test-env.mjs"
+    "db:check:test": "node scripts/test-env.mjs",
+    "db:migrate:test": "node scripts/test-env.mjs migrate",
+    "test:church": "node scripts/test-env.mjs integration",
+    "test:integration": "node scripts/test-env.mjs integration"
   },
   "dependencies": {
     "@neon/config": "^1.8.2",

@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 import { parseEnv } from "node:util";
 import pg from "pg";
 
@@ -13,8 +15,12 @@ const envFile = resolve(".env.test.local");
 const required = ["DATABASE_URL", "DATABASE_URL_UNPOOLED", "NEON_BRANCH", "FAITHLINK_TEST_DATABASE", "FAITHLINK_TEST_BRANCH_ID", "FAITHLINK_TEST_ENDPOINT_ID", "FAITHLINK_TEST_ENABLED"];
 
 /** Load only the explicit test file and reject any target that differs from Neon metadata. */
-function readTestEnvironment() {
-  const parsed = parseEnv(readFileSync(envFile, "utf8"));
+export function readTestEnvironment() {
+  return validateTestEnvironment(parseEnv(readFileSync(envFile, "utf8")));
+}
+
+/** Pure target validation keeps unsafe URLs away from the connection attempt. */
+export function validateTestEnvironment(parsed) {
   if (required.some((key) => !parsed[key])) throw new Error("Test environment is incomplete");
   if (parsed.FAITHLINK_TEST_ENABLED !== "true" || parsed.FAITHLINK_TEST_DATABASE !== TARGET.database || parsed.FAITHLINK_TEST_BRANCH_ID !== TARGET.branch || parsed.FAITHLINK_TEST_ENDPOINT_ID !== TARGET.endpoint || parsed.NEON_BRANCH !== TARGET.branch) {
     throw new Error("Test branch identity does not match the approved target");
@@ -41,14 +47,56 @@ async function verifyConnection(connectionString) {
   }
 }
 
-async function main() {
-  if (process.argv.length !== 2) throw new Error("Unknown guarded test command");
+export async function verifyTestDatabase() {
   const testEnv = readTestEnvironment();
   await verifyConnection(testEnv.DATABASE_URL);
   await verifyConnection(testEnv.DATABASE_URL_UNPOOLED);
+  return testEnv;
 }
 
-main().catch((error) => {
-  console.error(`Guarded test setup stopped: ${error.message}`);
-  process.exitCode = 1;
-});
+async function verifySchema(connectionString) {
+  const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10000 });
+  try {
+    await client.connect();
+    const { rows } = await client.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");
+    const found = new Set(rows.map((row) => row.table_name));
+    const requiredTables = ["profiles", "churches", "church_members", "church_primary_transfers", "lessons", "lesson_completions", "quizzes", "quiz_questions", "quiz_options", "quiz_attempts", "quiz_answers", "user_achievements"];
+    if (requiredTables.some((table) => !found.has(table))) throw new Error("Test database schema is incomplete");
+    const { rows: constraints } = await client.query("SELECT conname FROM pg_constraint WHERE conname IN ('church_members_role_valid', 'church_members_status_valid', 'church_members_primary_is_admin')");
+    if (constraints.length !== 3) throw new Error("Test membership constraints are incomplete");
+    const requiredIndexes = ["churches_slug_idx", "church_members_church_user_idx", "church_members_one_primary_idx", "church_primary_transfers_one_pending_idx"];
+    const { rows: indexes } = await client.query("SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname = ANY($1)", [requiredIndexes]);
+    if (indexes.length !== requiredIndexes.length) throw new Error("Test tenant and primary-admin indexes are incomplete");
+    const requiredForeignKeys = ["church_members_church_id_churches_id_fk", "church_members_user_id_profiles_user_id_fk", "church_primary_transfers_church_id_churches_id_fk"];
+    const { rows: foreignKeys } = await client.query("SELECT conname FROM pg_constraint WHERE contype = 'f' AND conname = ANY($1)", [requiredForeignKeys]);
+    if (foreignKeys.length !== requiredForeignKeys.length) throw new Error("Test membership relationships are incomplete");
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
+async function main() {
+  const mode = process.argv[2] ?? "check";
+  if (!["check", "migrate", "integration"].includes(mode) || process.argv.length > 3) throw new Error("Unknown guarded test command");
+  const testEnv = await verifyTestDatabase();
+  if (mode !== "check") {
+    if (mode === "integration") await verifySchema(testEnv.DATABASE_URL);
+    const args = mode === "migrate"
+      ? ["node_modules/drizzle-kit/bin.cjs", "migrate", "--config", "drizzle.test.config.ts"]
+      : ["--import", "tsx", "test/church-integration.test.ts"];
+    const child = spawnSync(process.execPath, args, {
+      env: { ...process.env, ...testEnv, FAITHLINK_TEST_ENV_LOADED: "true" },
+      stdio: "inherit",
+    });
+    if (child.error) throw child.error;
+    process.exitCode = child.status ?? 1;
+    if (mode === "migrate" && process.exitCode === 0) await verifySchema(testEnv.DATABASE_URL);
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(`Guarded test setup stopped: ${error.message}`);
+    process.exitCode = 1;
+  });
+}
