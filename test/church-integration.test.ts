@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
 import { verifyTestDatabase } from "../scripts/test-env.mjs";
 import { startTestAuth } from "./helpers/test-auth.js";
@@ -10,7 +11,8 @@ import { churches, churchMembers } from "../src/db/schema.js";
 test("authenticated church routes preserve tenant permissions and transactions", async () => {
   if (process.env.FAITHLINK_TEST_ENV_LOADED !== "true") throw new Error("Run through npm run test:integration");
   await verifyTestDatabase();
-  const app = (await import("../src/index.js")).default.default;
+  // tsx exposes the Hono default at runtime; NodeNext types the dynamic import as a module namespace.
+  const app = (await import("../src/index.js")).default as unknown as Hono;
   const auth = await startTestAuth();
   const fixtures = churchFixtures();
   let rollbackConstraint: string | null = null;
