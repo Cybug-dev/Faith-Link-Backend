@@ -1,9 +1,10 @@
 # Working Log — Faith-Link-Backend
 
 ## Current State
-✅ [2026-10-19] Membership hierarchy live: migration 0002 applied to production, `neon deploy` done (smoke: directory 200, leave 401 unauth, CORS allows PATCH), pushed b9681ba. FE pushed fb84b79 (Vercel deploys from main). Next: try My Church live in a browser, then Phase 7.
+⚠️ [2026-12-28] Isolated church test environment not configured. Next: provision an approved dedicated Neon test branch with isolated Auth, verify its database/JWKS identity, then add guarded integration setup.
 
 ## Handoff
+- ⚠️ [2026-12-28] Test environment inspection: Neon Postgres via `pg`/Drizzle, Neon Auth JWKS; no Prisma. `.env.local` names DATABASE_URL, DATABASE_URL_UNPOOLED, NEON_BRANCH, NEON_AUTH_BASE_URL, NEON_AUTH_JWKS_URL but targets a non-test branch. No `.env.test*`, test scripts, fixture cleanup, or test JWT helper. `test/church.test.ts` performs a DB read; prior run failed ECONNREFUSED. No external resource, migration, or DB write performed. Next: approved isolated branch (prefer schema-only to avoid copying user data), separate branch Auth endpoints, and an identity guard before migration/seed/cleanup/tests.
 - ⚠️ [2026-12-28] Church security integration verification blocked: no dedicated test DATABASE_URL/JWKS or fixture cleanup; `.env.local` identifies a non-test branch. Do not run write tests there. Next: configure isolated test database/auth and add route/transaction tests.
 - ⚠️ [2026-12-28] Security foundation task: fixed auth error boundary, `/api/me` allowlist, strict profile/church validation, missing-church 404; added validation checks. Permission and validation tests pass. No DATABASE_URL or JWKS configured here, so authenticated multi-church and transaction integration tests remain unimplemented/unverified. No migration or deployment.
 - ✅ [2026-10-19] Verified: tsc clean; all 7 suites pass on temp branch; DB constraint + backfill checks; 13-step e2e service run (scratch script, not in repo). Fixed during verification: Drizzle wraps pg errors (`membership.ts:isUniqueViolation`), directory memberCount subquery bound to wrong `id`. Placed permissions in `src/services/church-permissions.ts` (plan said `src/auth/`). Do not re-read: church-permissions.ts, membership.ts, church.ts (verified).
