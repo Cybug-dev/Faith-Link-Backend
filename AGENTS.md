@@ -68,6 +68,8 @@ Load on demand, never all at once. Read only the rule file matching the work in 
 - committing, only when I ask → git-workflow
 Example: adding an input-validated endpoint → read coding-style and security, skip the rest.
 
+Commit messages: use a standard conventional commit subject (`type: brief description`), followed by a blank line and short bullet points explaining the core changes. Do not use subject-only commit messages.
+
 Workflow, scaled to the task:
 1. Research first: before writing new code, do a targeted check for an existing utility, pattern, or module to reuse. Prefer reuse over new code.
 2. Plan before writing: for work touching 3+ files, write a 3-5 line plan in working.md first.

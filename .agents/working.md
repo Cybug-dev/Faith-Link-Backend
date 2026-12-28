@@ -1,10 +1,11 @@
 # Working Log — Faith-Link-Backend
 
 ## Current State
-✅ [2026-12-28] Guarded migration and authenticated church suite pass on faithlink_test over WiFi; ProtonVPN remains disconnected. Next: commit the verified test fix and resume subsequent work in a fresh session.
+✅ [2026-12-28] Guarded migration and authenticated church suite pass on faithlink_test over WiFi; ProtonVPN remains disconnected. Next: use the conventional subject and bullet body for future commits.
 
 ## Handoff
-- ✅ [2026-12-28] Connectivity resolved by disconnecting ProtonVPN per user instruction; leave it disconnected. Test URLs in ignored .env.test.local now explicitly use sslmode=verify-full. Live guard passes; test baseline journal has one entry; 12 tables, 26 indexes, 26 constraints match; no test-owned rows or rollback constraint remain. Church integration, permission, foundation, JWKS, guard, strict test typing, and tsc --noEmit pass. Focused diff review clean; commit pending.
+- ✅ [2026-12-28] User-requested commit-message rule added to root AGENTS.md near ECC git-workflow and logged as D-019. Prior church integration task committed as b6daa1d; this documentation commit uses the new subject-plus-bullets format.
+- ✅ [2026-12-28] Connectivity resolved by disconnecting ProtonVPN per user instruction; leave it disconnected. Test URLs in ignored .env.test.local now explicitly use sslmode=verify-full. Live guard passes; test baseline journal has one entry; 12 tables, 26 indexes, 26 constraints match; no test-owned rows or rollback constraint remain. Church integration, permission, foundation, JWKS, guard, strict test typing, and tsc --noEmit pass. Focused diff review clean; committed as b6daa1d.
 - ?/?? [2026-12-28] Authenticated church route suite passed all assertions in one run; intentional rollback CHECK returned 500 and left no church/member. First failed run exposed a test-only module import shape, fixed for runtime; strict NodeNext typing still needs a narrow annotation. No production code changes.
 - ? [2026-12-28] First authenticated route run failed before first assertion: test/church-integration.test.ts used default.default, but test module export is default. Fixtures.cleanup ran; targeted import fix, one rerun planned.
 - ? [2026-12-28] db:migrate:test passed through live pooled/direct guard; Drizzle test baseline applied only to faithlink_test, and post-migration schema guard passed. Next: run the single authenticated church suite and inspect failures.
