@@ -3,6 +3,7 @@ import { eq, desc, and } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { profiles, churchMembers, churches, lessonCompletions, lessons } from "../db/schema.js";
 import { requireAuth, type AuthContext } from "../middleware/auth.js";
+import { updateProfileSchema } from "../validation/profile.js";
 import { getUserQuizHistory } from "../services/quiz.js";
 import {
   getUserProgress,
@@ -51,10 +52,7 @@ profileRouter.get("/me", async (c) => {
     .where(and(eq(churchMembers.userId, userId), eq(churchMembers.status, "active")));
 
   return c.json({
-    user: {
-      id: userId,
-      ...c.get("jwtPayload"),
-    },
+    user: { id: userId },
     profile: userProfile || null,
     memberships,
   });
@@ -68,20 +66,12 @@ profileRouter.put("/me", async (c) => {
   const userId = c.get("userId");
   const body = await c.req.json().catch(() => null);
 
-  if (!body || typeof body !== "object") {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return c.json({ error: "Invalid JSON request body" }, 400);
   }
-
-  const { displayName, bio, avatarUrl, phoneNumber } = body as {
-    displayName?: string;
-    bio?: string;
-    avatarUrl?: string;
-    phoneNumber?: string;
-  };
-
-  if (displayName !== undefined && (typeof displayName !== "string" || !displayName.trim())) {
-    return c.json({ error: "displayName cannot be empty" }, 400);
-  }
+  const parsed = updateProfileSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: "Validation Error: Invalid profile payload", details: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })) }, 400);
+  const { displayName, bio, avatarUrl, phoneNumber } = parsed.data;
 
   const now = new Date();
 
@@ -101,9 +91,9 @@ profileRouter.put("/me", async (c) => {
       target: profiles.userId,
       set: {
         ...(displayName !== undefined ? { displayName: displayName.trim() } : {}),
-        ...(bio !== undefined ? { bio: bio.trim() || null } : {}),
-        ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl.trim() || null } : {}),
-        ...(phoneNumber !== undefined ? { phoneNumber: phoneNumber.trim() || null } : {}),
+        ...(bio !== undefined ? { bio: bio?.trim() || null } : {}),
+        ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl?.trim() || null } : {}),
+        ...(phoneNumber !== undefined ? { phoneNumber: phoneNumber?.trim() || null } : {}),
         updatedAt: now,
       },
     })

@@ -1,5 +1,9 @@
 # Architecture Decisions Record (ADR) — FaithLink Backend
 
+## Active
+D-014 | 2026-12-28 | gpt-6-sol | Commit the current security task before starting another task | User instruction | active
+D-015 | 2026-12-28 | gpt-6-sol | Run church integration writes only on a dedicated test database and auth setup | Current environment points to a non-test branch | active
+
 ## ADR 001: TypeScript & Neon Serverless Functions
 * **Decision**: Build with TypeScript deployed as Neon Serverless Functions in `neon.ts`.
 * **Reason**: Co-located with PostgreSQL, auto-scaling, fast cold starts, and automated branch deployment.

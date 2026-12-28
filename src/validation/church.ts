@@ -1,7 +1,7 @@
 ﻿import { z } from "zod";
 import { CHURCH_ROLES } from "../services/church-permissions.js";
 
-export const createChurchSchema = z.object({
+export const createChurchSchema = z.strictObject({
   name: z
     .string({ message: "Church name must be a string" })
     .trim()

@@ -39,14 +39,16 @@ export const requireAuth = createMiddleware<AuthContext>(async (c, next) => {
     return c.json({ error: "Unauthorized: Empty bearer token" }, 401);
   }
 
+  let payload: Record<string, unknown>;
   try {
     const keySet = getJWKS();
     const baseUrl = process.env.NEON_AUTH_BASE_URL;
     const issuer = baseUrl ? new URL(baseUrl).origin : undefined;
 
-    const { payload } = await jwtVerify(token, keySet, {
+    const verified = await jwtVerify(token, keySet, {
       issuer: issuer || undefined,
     });
+    payload = verified.payload;
 
     if (!payload.sub) {
       return c.json({ error: "Unauthorized: Missing subject identifier" }, 401);
@@ -59,12 +61,11 @@ export const requireAuth = createMiddleware<AuthContext>(async (c, next) => {
       return c.json({ error: "Forbidden: Email address is not verified" }, 403);
     }
 
-    c.set("userId", payload.sub);
-    c.set("jwtPayload", payload);
-
-    await next();
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Token validation failed";
-    return c.json({ error: `Unauthorized: ${message}` }, 401);
+    console.error("Authentication failed:", err);
+    return c.json({ error: "Unauthorized: Invalid or expired bearer token" }, 401);
   }
+  c.set("userId", payload.sub as string);
+  c.set("jwtPayload", payload);
+  await next();
 });

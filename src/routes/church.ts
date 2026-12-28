@@ -205,6 +205,7 @@ churchRouter.patch("/:id", requireAuth, requireChurchPermission("church.update")
   if (!validation.success) return validationError(c, "church update", validation.error);
 
   const church = await updateChurch(c.req.param("id"), validation.data);
+  if (!church) return c.json({ error: "Not Found: Church not found" }, 404);
   return c.json({ church });
 });
 
