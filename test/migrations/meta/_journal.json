@@ -15,6 +15,20 @@
       "when": 1798536409927,
       "tag": "0001_handy_omega_sentinel",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798553682856,
+      "tag": "0002_bouncy_ozymandias",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798554888239,
+      "tag": "0003_complete_the_professor",
+      "breakpoints": true
     }
   ]
 }

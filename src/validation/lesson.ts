@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+const sectionSchema = z.object({
+  id: z.string().uuid().optional(),
+  title: z.string().trim().min(1).max(255),
+  body: z.string().trim().min(1).max(100000),
+  scriptureReferences: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
+  orderIndex: z.number().int().min(0),
+});
+
 export const createLessonSchema = z.object({
   title: z
     .string({ message: "Lesson title must be a string" })
@@ -17,6 +25,11 @@ export const createLessonSchema = z.object({
       "Slug must contain only lowercase alphanumeric characters and single hyphens"
     ),
   summary: z.string().trim().max(1000, "Summary must be at most 1000 characters").optional().nullable(),
+  category: z.string().trim().max(100).optional().nullable(),
+  series: z.string().trim().max(100).optional().nullable(),
+  topic: z.string().trim().max(100).optional().nullable(),
+  coverImageUrl: z.url().optional().nullable(),
+  sections: z.array(sectionSchema).min(1).max(100).optional(),
   content: z
     .string({ message: "Lesson content must be a string" })
     .min(1, "Lesson content cannot be empty")
@@ -45,6 +58,11 @@ export const updateLessonSchema = z
       )
       .optional(),
     summary: z.string().trim().max(1000, "Summary must be at most 1000 characters").optional().nullable(),
+    category: z.string().trim().max(100).optional().nullable(),
+    series: z.string().trim().max(100).optional().nullable(),
+    topic: z.string().trim().max(100).optional().nullable(),
+    coverImageUrl: z.url().optional().nullable(),
+    sections: z.array(sectionSchema).min(1).max(100).optional(),
     content: z
       .string({ message: "Lesson content must be a string" })
       .min(1, "Lesson content cannot be empty")

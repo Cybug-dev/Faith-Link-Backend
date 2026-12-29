@@ -6,6 +6,7 @@
     "db:migrate:test": "node scripts/test-env.mjs migrate",
     "test:church": "node scripts/test-env.mjs church",
     "test:quiz-security": "node scripts/test-env.mjs quiz",
+    "test:learning": "node scripts/test-env.mjs learning",
     "test:integration": "node scripts/test-env.mjs integration"
   },
   "dependencies": {

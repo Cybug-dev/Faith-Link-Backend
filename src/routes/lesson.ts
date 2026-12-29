@@ -1,7 +1,7 @@
 import { Hono } from "hono";
-import { eq, and, ne, asc } from "drizzle-orm";
+import { eq, and, ne, asc, desc, inArray } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { lessons, lessonCompletions } from "../db/schema.js";
+import { lessons, lessonCompletions, lessonRevisions, lessonReadingProgress } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { requireTenantRole, requireChurchPermission, type TenantContext } from "../middleware/tenant.js";
 import { hasPermission } from "../services/church-permissions.js";
@@ -11,6 +11,7 @@ import {
   lessonIdParamSchema,
 } from "../validation/lesson.js";
 import { syncUserAchievements } from "../services/progress.js";
+import { createChurchLesson, updateChurchLesson } from "../services/lesson-authoring.js";
 
 export const lessonRouter = new Hono<TenantContext>();
 
@@ -45,20 +46,31 @@ lessonRouter.get("/:id/lessons", requireAuth, requireTenantRole(ALL_MEMBER_ROLES
     const userCompletions = await db
       .select({
         lessonId: lessonCompletions.lessonId,
+        revisionId: lessonCompletions.revisionId,
         completedAt: lessonCompletions.completedAt,
       })
       .from(lessonCompletions)
       .where(and(eq(lessonCompletions.churchId, churchId), eq(lessonCompletions.userId, userId)));
 
+    const revisions = lessonList.length ? await db.select().from(lessonRevisions)
+      .where(and(inArray(lessonRevisions.lessonId, lessonList.map((item) => item.id)),
+        eq(lessonRevisions.status, "published"))).orderBy(desc(lessonRevisions.number)) : [];
+    const latestByLesson = new Map<string, (typeof revisions)[number]>();
+    for (const revision of revisions) if (!latestByLesson.has(revision.lessonId)) latestByLesson.set(revision.lessonId, revision);
     const completionMap = new Map<string, Date>();
     for (const comp of userCompletions) {
-      completionMap.set(comp.lessonId, comp.completedAt);
+      if (comp.revisionId === latestByLesson.get(comp.lessonId)?.id) completionMap.set(comp.lessonId, comp.completedAt);
     }
 
-    const mappedLessons = lessonList.map((lesson) => {
+    const mappedLessons = lessonList.filter((lesson) => canManage || latestByLesson.has(lesson.id)).map((lesson) => {
       const completedAt = completionMap.get(lesson.id);
+      const published = latestByLesson.get(lesson.id);
       return {
         ...lesson,
+        ...(!canManage && published ? { title: published.title, summary: published.summary,
+          category: published.category, series: published.series, topic: published.topic,
+          coverImageUrl: published.coverImageUrl,
+          content: published.sections.map((section) => section.body).join("\n\n") } : {}),
         isCompleted: Boolean(completedAt),
         completedAt: completedAt ? completedAt.toISOString() : null,
       };
@@ -109,19 +121,27 @@ lessonRouter.get("/:id/lessons/:lessonId", requireAuth, requireTenantRole(ALL_ME
       return c.json({ error: "Not Found: Lesson not found in this church" }, 404);
     }
 
+    const [latestRevision] = await db.select().from(lessonRevisions)
+      .where(and(eq(lessonRevisions.lessonId, lessonId), eq(lessonRevisions.status, "published")))
+      .orderBy(desc(lessonRevisions.number)).limit(1);
+    if (!canManage && !latestRevision) return c.json({ error: "Not Found: Lesson not found in this church" }, 404);
     const [completion] = await db
       .select()
       .from(lessonCompletions)
       .where(
         and(
           eq(lessonCompletions.lessonId, lessonId),
+          latestRevision ? eq(lessonCompletions.revisionId, latestRevision.id) : undefined,
           eq(lessonCompletions.userId, userId)
         )
       )
       .limit(1);
 
     return c.json({
-      lesson,
+      lesson: !canManage && latestRevision ? { ...lesson, title: latestRevision.title,
+        summary: latestRevision.summary, category: latestRevision.category,
+        series: latestRevision.series, topic: latestRevision.topic, coverImageUrl: latestRevision.coverImageUrl,
+        content: latestRevision.sections.map((section) => section.body).join("\n\n") } : lesson,
       isCompleted: Boolean(completion),
       completedAt: completion?.completedAt ? completion.completedAt.toISOString() : null,
     });
@@ -156,7 +176,7 @@ lessonRouter.post("/:id/lessons", requireAuth, requireChurchPermission("lessons.
     );
   }
 
-  const { title, slug, summary, content, status, orderIndex } = validation.data;
+  const { slug } = validation.data;
 
   try {
     // Check if slug is unique in this church
@@ -173,19 +193,7 @@ lessonRouter.post("/:id/lessons", requireAuth, requireChurchPermission("lessons.
       );
     }
 
-    const [newLesson] = await db
-      .insert(lessons)
-      .values({
-        churchId,
-        title,
-        slug,
-        summary: summary || null,
-        content,
-        status,
-        orderIndex,
-        createdBy: userId,
-      })
-      .returning();
+    const newLesson = await createChurchLesson(churchId, userId, validation.data);
 
     return c.json(
       {
@@ -195,6 +203,9 @@ lessonRouter.post("/:id/lessons", requireAuth, requireChurchPermission("lessons.
       201
     );
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith("BAD_REQUEST: ")) {
+      return c.json({ error: `Bad Request: ${err.message.slice(13)}` }, 400);
+    }
     console.error("Error creating lesson:", err);
     return c.json({ error: "Internal Server Error: Failed to create lesson" }, 500);
   }
@@ -267,25 +278,16 @@ lessonRouter.put("/:id/lessons/:lessonId", requireAuth, requireChurchPermission(
       }
     }
 
-    const [updatedLesson] = await db
-      .update(lessons)
-      .set({
-        ...(updateData.title !== undefined ? { title: updateData.title } : {}),
-        ...(updateData.slug !== undefined ? { slug: updateData.slug } : {}),
-        ...(updateData.summary !== undefined ? { summary: updateData.summary } : {}),
-        ...(updateData.content !== undefined ? { content: updateData.content } : {}),
-        ...(updateData.status !== undefined ? { status: updateData.status } : {}),
-        ...(updateData.orderIndex !== undefined ? { orderIndex: updateData.orderIndex } : {}),
-        updatedAt: new Date(),
-      })
-      .where(and(eq(lessons.id, lessonId), eq(lessons.churchId, churchId)))
-      .returning();
+    const updatedLesson = await updateChurchLesson(churchId, lessonId, updateData);
 
     return c.json({
       message: "Lesson updated successfully",
       lesson: updatedLesson,
     });
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith("BAD_REQUEST: ")) {
+      return c.json({ error: `Bad Request: ${err.message.slice(13)}` }, 400);
+    }
     console.error("Error updating lesson:", err);
     return c.json({ error: "Internal Server Error: Failed to update lesson" }, 500);
   }
@@ -326,17 +328,21 @@ lessonRouter.post("/:id/lessons/:lessonId/complete", requireAuth, requireTenantR
       return c.json({ error: "Not Found: Lesson not found in this church" }, 404);
     }
 
+    const [revision] = await db.select({ id: lessonRevisions.id }).from(lessonRevisions)
+      .where(and(eq(lessonRevisions.lessonId, lessonId), eq(lessonRevisions.status, "published")))
+      .orderBy(desc(lessonRevisions.number)).limit(1);
+    if (!revision) return c.json({ error: "Not Found: Published lesson revision unavailable" }, 404);
+
     const [inserted] = await db
       .insert(lessonCompletions)
       .values({
         lessonId,
+        revisionId: revision.id,
         userId,
         churchId,
         completedAt: new Date(),
       })
-      .onConflictDoNothing({
-        target: [lessonCompletions.lessonId, lessonCompletions.userId],
-      })
+      .onConflictDoNothing()
       .returning();
 
     if (!inserted) {
@@ -345,7 +351,7 @@ lessonRouter.post("/:id/lessons/:lessonId/complete", requireAuth, requireTenantR
         .from(lessonCompletions)
         .where(
           and(
-            eq(lessonCompletions.lessonId, lessonId),
+            eq(lessonCompletions.revisionId, revision.id),
             eq(lessonCompletions.userId, userId)
           )
         )
@@ -360,6 +366,11 @@ lessonRouter.post("/:id/lessons/:lessonId/complete", requireAuth, requireTenantR
     }
 
     if (inserted) {
+      await db.insert(lessonReadingProgress).values({ lessonId, revisionId: revision.id, userId,
+        completedAt: inserted.completedAt }).onConflictDoUpdate({
+          target: [lessonReadingProgress.revisionId, lessonReadingProgress.userId],
+          set: { completedAt: inserted.completedAt, updatedAt: new Date() },
+        });
       syncUserAchievements(userId).catch((err) =>
         console.error("Error evaluating achievements on lesson completion:", err)
       );

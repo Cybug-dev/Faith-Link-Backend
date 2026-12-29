@@ -1,7 +1,9 @@
 # Feature: Learning Content & Progress Engine (Phase 4)
 
 ## Status
-Completed & Verified
+Phase 4 church foundation verified; Milestone 2 learner journey verified on guarded test database. Production migration pending.
+
+Milestone 2 adds global published visibility with deny-by-default global authoring, immutable published revisions, ordered KJV-reference sections, revision-specific reading positions and completion history. Older completions remain unversioned because their original content cannot be recovered.
 
 ## Goal
 Provide church-scoped spiritual learning content with role-based authoring, member progress/completion tracking, and global user progress retrieval for FaithLink MVP.

@@ -131,11 +131,14 @@ export const lessons = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     churchId: uuid("church_id")
-      .notNull()
       .references(() => churches.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 255 }).notNull(),
     slug: varchar("slug", { length: 100 }).notNull(),
     summary: text("summary"),
+    category: varchar("category", { length: 100 }),
+    series: varchar("series", { length: 100 }),
+    topic: varchar("topic", { length: 100 }),
+    coverImageUrl: text("cover_image_url"),
     content: text("content").notNull(),
     status: varchar("status", { length: 50 }).notNull().default("draft"), // 'draft' | 'published' | 'archived'
     orderIndex: integer("order_index").notNull().default(0),
@@ -147,10 +150,46 @@ export const lessons = pgTable(
   },
   (table) => [
     uniqueIndex("lessons_church_slug_idx").on(table.churchId, table.slug),
+    uniqueIndex("lessons_global_slug_idx").on(table.slug).where(sql`${table.churchId} IS NULL`),
     index("lessons_church_idx").on(table.churchId),
     index("lessons_status_idx").on(table.status),
   ]
 );
+
+/** A lesson's draft and historical published content. Published rows are never edited. */
+export const lessonRevisions = pgTable("lesson_revisions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  lessonId: uuid("lesson_id").notNull().references(() => lessons.id, { onDelete: "cascade" }),
+  number: integer("number").notNull(),
+  status: varchar("status", { length: 20 }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  summary: text("summary"),
+  category: varchar("category", { length: 100 }),
+  series: varchar("series", { length: 100 }),
+  topic: varchar("topic", { length: 100 }),
+  coverImageUrl: text("cover_image_url"),
+  sections: jsonb("sections").$type<Array<{ id: string; title: string; body: string; scriptureReferences: string[]; orderIndex: number }>>().notNull(),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("lesson_revisions_lesson_number_idx").on(table.lessonId, table.number),
+  uniqueIndex("lesson_revisions_one_draft_idx").on(table.lessonId).where(sql`${table.status} = 'draft'`),
+  check("lesson_revisions_status_valid", sql`${table.status} IN ('draft', 'published')`),
+]);
+
+/** One reading position per learner and published revision. */
+export const lessonReadingProgress = pgTable("lesson_reading_progress", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  lessonId: uuid("lesson_id").notNull().references(() => lessons.id, { onDelete: "cascade" }),
+  revisionId: uuid("revision_id").notNull().references(() => lessonRevisions.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => profiles.userId, { onDelete: "cascade" }),
+  sectionId: uuid("section_id"),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("lesson_reading_progress_revision_user_idx").on(table.revisionId, table.userId),
+  index("lesson_reading_progress_user_idx").on(table.userId),
+]);
 
 /**
  * Lesson Completions in public schema.
@@ -163,16 +202,17 @@ export const lessonCompletions = pgTable(
     lessonId: uuid("lesson_id")
       .notNull()
       .references(() => lessons.id, { onDelete: "cascade" }),
+    revisionId: uuid("revision_id").references(() => lessonRevisions.id, { onDelete: "set null" }),
     userId: text("user_id")
       .notNull()
       .references(() => profiles.userId, { onDelete: "cascade" }),
     churchId: uuid("church_id")
-      .notNull()
       .references(() => churches.id, { onDelete: "cascade" }),
     completedAt: timestamp("completed_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex("lesson_completions_lesson_user_idx").on(table.lessonId, table.userId),
+    uniqueIndex("lesson_completions_legacy_lesson_user_idx").on(table.lessonId, table.userId).where(sql`${table.revisionId} IS NULL`),
+    uniqueIndex("lesson_completions_revision_user_idx").on(table.revisionId, table.userId).where(sql`${table.revisionId} IS NOT NULL`),
     index("lesson_completions_user_idx").on(table.userId),
     index("lesson_completions_church_idx").on(table.churchId),
   ]

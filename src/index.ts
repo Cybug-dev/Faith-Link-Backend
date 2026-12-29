@@ -4,6 +4,7 @@ import { logger } from "hono/logger";
 import { profileRouter } from "./routes/profile.js";
 import { churchRouter } from "./routes/church.js";
 import { lessonRouter } from "./routes/lesson.js";
+import { learningRouter } from "./routes/learning.js";
 import { quizRouter } from "./routes/quiz.js";
 import { authRouter } from "./routes/auth.js";
 import { parseAllowedOrigins } from "./config/cors.js";
@@ -42,6 +43,7 @@ app.route("/api/auth", authRouter);
 app.route("/api", profileRouter);
 app.route("/api/churches", churchRouter);
 app.route("/api/churches", lessonRouter);
+app.route("/api", learningRouter);
 app.route("/api/churches", quizRouter);
 
 

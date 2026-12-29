@@ -2,6 +2,7 @@ import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   lessonCompletions,
+  lessonRevisions,
   lessons,
   churches,
   quizAttempts,
@@ -104,7 +105,7 @@ export function calculateStreak(dates: Date[]): number {
 export async function syncUserAchievements(userId: string): Promise<UserAchievement[]> {
   // 1. Gather trusted user metrics
   const completedLessons = await db
-    .select({ id: lessonCompletions.id })
+    .selectDistinct({ lessonId: lessonCompletions.lessonId })
     .from(lessonCompletions)
     .where(eq(lessonCompletions.userId, userId));
 
@@ -186,14 +187,16 @@ export async function getUserProgress(userId: string, churchId?: string) {
     .select({
       id: lessonCompletions.id,
       lessonId: lessonCompletions.lessonId,
-      lessonTitle: lessons.title,
+      revisionId: lessonCompletions.revisionId,
+      lessonTitle: sql<string>`coalesce(${lessonRevisions.title}, ${lessons.title})`,
       churchId: lessonCompletions.churchId,
       churchName: churches.name,
       completedAt: lessonCompletions.completedAt,
     })
     .from(lessonCompletions)
     .innerJoin(lessons, eq(lessonCompletions.lessonId, lessons.id))
-    .innerJoin(churches, eq(lessonCompletions.churchId, churches.id))
+    .leftJoin(lessonRevisions, eq(lessonCompletions.revisionId, lessonRevisions.id))
+    .leftJoin(churches, eq(lessonCompletions.churchId, churches.id))
     .where(
       and(
         eq(lessonCompletions.userId, userId),
