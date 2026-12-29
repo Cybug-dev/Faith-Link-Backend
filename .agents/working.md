@@ -1,9 +1,13 @@
 # Working Log — Faith-Link-Backend
 
 ## Current State
-? [2026-12-29] Milestone 2 learner journey implemented and guarded-test verified; next: plan production migration and platform-admin authority. Production remains untouched.
+?? [2026-12-29] Local frontend/backend are isolated from production and fail closed; development branch Neon Auth is absent. Next: enable Auth only if owner approves, then verify local sign-in.
 
 ## Handoff
+- ? [2026-12-29] Local env: production-targeted backend file moved to ignored `.env.production.local`; backend `.env.local` now uses verified development `faithlink_test`, frontend API uses localhost:8787, both Auth fields unset.
+- ? [2026-12-29] Local startup guards added to both `npm run dev` paths; they reject production DB/Auth targets and missing development Auth. Both commands exit 1 before servers launch in current state.
+- ?? [2026-12-29] Neon metadata confirms development branch br-still-poetry-b471dgdx is ready and isolated; Neon Auth is disabled there. No external Neon resource or production branch was changed. Owner approval requested for branch-only Auth.
+- ?? [2026-12-29] Local files ignored and diff checks clean; local browser sign-in remains BLOCKED until development Auth is enabled and both local Auth URLs are filled. Do not claim local environment ready.
 - ⚠️ [2026-12-29] Legacy `test/lesson.test.ts` run directly failed with `ECONNREFUSED` because it targets an unavailable unguarded DB; no development/production DB write occurred. Use guarded route integration suite for verification; do not mark legacy test passing.
 - ✅ [2026-12-29] Guarded lesson migration applied only to `faithlink_test`; authenticated learner route test passed 1/1 for church isolation, global visibility, section resume, concurrent completion, revision history. Backend TypeScript passed. Frontend focused lesson tests passed 3/3 before final lint fixes; rerun pending.
 - ? [2026-12-29] Communication guidance added to backend/frontend `AGENTS.md`; owner direction recorded in DECISIONS and frontend progress. Both documentation diffs checked; no application files, database operations, tests, or commits in this task.
