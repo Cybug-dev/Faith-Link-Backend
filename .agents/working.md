@@ -1,9 +1,10 @@
 # Working Log — Faith-Link-Backend
 
 ## Current State
-? [2026-12-29] Milestone 1 quiz security hardening verified on guarded faithlink_test; next: plan gated production migration and rollout. ProtonVPN remains disconnected.
+? [2026-12-29] Both repository agent guides now explain FaithLink concepts plainly before naming technical terms; next: gated production quiz migration planning. ProtonVPN remains disconnected.
 
 ## Handoff
+- ? [2026-12-29] Communication guidance added to backend/frontend `AGENTS.md`; owner direction recorded in DECISIONS and frontend progress. Both documentation diffs checked; no application files, database operations, tests, or commits in this task.
 - ? [2026-12-29] Final authenticated quiz routes 7/7 PASS after answer FK change; existing church integration 1/1, permission, foundation, and TypeScript checks PASS. Guarded post-run read shows 0 quiz/attempt/snapshot fixture rows and active-attempt index present. Staged diff review and secret-pattern check clean; production migration remains a separate step.
 - ✅ [2026-12-29] Guarded `db:migrate:test` applied only `test/migrations/0001_handy_omega_sentinel.sql` to faithlink_test and post-migration schema guard passed. Test DB had 0 pre-existing quiz/attempt rows; production rows were not inspected. Next: authenticated route/state regressions.
 - ✅ [2026-12-29] Core service/schema pass: ownership and same-church lesson checks, one-correct validation, server-only snapshot, serialized answer/complete, and one-active-attempt index implemented; `npx tsc --noEmit` passed. Guarded Drizzle generated test migration `0001_handy_omega_sentinel.sql`, with safe answer-ID backfill added; next apply to faithlink_test and write authenticated tests.

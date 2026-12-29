@@ -1,6 +1,7 @@
 # Architecture Decisions Record (ADR) — FaithLink Backend
 
 ## Active
+D-023 | 2026-12-29 | gpt-6.3-astra | Explain important technical concepts in plain FaithLink terms first, then name the engineering term in both repository agent guides | Owner explicitly requested this communication style across backend and frontend | active
 D-022 | 2026-12-29 | gpt-6.3-astra | Store immutable quiz state in a separate server-only attempt snapshot table and retain the selected option UUID when option rows are replaced | Keeps existing attempt API free of correct answers while preserving in-progress scoring and historical interpretation without fabricating legacy state | active
 D-021 | 2026-12-29 | gpt-6.3-astra | Harden quiz ownership and attempt integrity before Learning expansion, enforce one correct option, run migrations only on guarded faithlink_test, and leave frontend and production DB untouched | Owner's Milestone 1 request and existing snapshot/concurrency risks | active
 D-020 | 2026-12-29 | gpt-6.3-astra | Install the three requested Addy Osmani planning skills in the backend repository and use them with the targeted MVP roadmap for a cross-repository Learning and Quiz plan | Owner explicitly requested skill installation if absent and an audit plus implementation plan before feature work | active

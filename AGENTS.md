@@ -132,3 +132,6 @@ ECC/ (rule files only per §9; never scan folder)
 
 ## 13. Final summary
 Steps completed · files changed · unverified items · unresolved edge cases and risks · future considerations (≤3 lines).
+
+## 14. Communication
+Explain important ideas in everyday FaithLink terms first, then name the programming concept: "One church must not see another church's private data. This is tenant isolation." Briefly say why it matters to the product. Use accurate technical terms without assuming the user knows them; avoid repeating definitions once understood. In updates and final reports, distinguish completed, verified, and blocked work, and keep the explanation concise.
