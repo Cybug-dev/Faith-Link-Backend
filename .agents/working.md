@@ -1,16 +1,16 @@
 # Working Log — Faith-Link-Backend
 
 ## Current State
-✅ [2026-12-29] Local frontend and guarded backend serve on localhost with development branch Auth and `faithlink_test`; next: signed-in browser check with a development-only account.
+✅ [2026-12-29] Development account and signed-in local API work; frontend now requests Neon JWT. Next: use development account to review lesson empty state in browser.
 
 ## Handoff
-- ✅ [2026-12-29] Local lesson diagnosis: API was offline when frontend showed "Can’t reach FaithLink"; restarted guarded API and Vite (5175), verified API health 200, lesson route 401 without sign-in, frontend 200. Read-only guarded query found 0 lessons and 0 published revisions in `faithlink_test`; after sign-in the page should show its separate empty state.
+- ✅ [2026-12-29] Dev account created through normal signup; random password stored only in ignored backend `.env.local`. Only this new dev-branch user was manually marked verified after owner's report of local reset-code trouble; backend verification rule unchanged.
+- ✅ [2026-12-29] Frontend `auth-client.ts:getApiToken` now calls Neon Auth's `/token` JWT endpoint instead of forwarding an opaque session token. Focused regression and API client tests 5/5, TypeScript, focused lint pass.
+- ✅ [2026-12-29] Live dev account sign-in succeeded; served Vite auth module has JWT call; signed JWT returned `/api/me` 200 and `/api/lessons` 200/0. Full browser UI interaction remains unverified; no lesson content seeded.
+- ✅ [2026-12-29] Local lesson diagnosis: API was offline when frontend showed "Can’t reach FaithLink"; guarded API and Vite restarted. `faithlink_test` has 0 lessons and published revisions; authenticated lesson list now returns 200/0 and should display the empty state.
 - ✅ [2026-12-29] Verified dev branch br-still-poetry-b471dgdx against distinct production metadata; enabled Auth on development only. Ignored local backend/frontend Auth URLs now use that branch; backend uses `faithlink_test`. No production operation.
 - ✅ [2026-12-29] `package.json:dev` now starts `scripts/dev-local.mjs`; it checks connected test DB and branch before importing Hono. This avoids Neon CLI's expired login and missing env injection. Native HTTP adapter binds 127.0.0.1:8787; no new dependency.
-- ✅ [2026-12-29] Verified API health 200, protected lessons 401, invalid POST 400, preflight 204/CORS on Vite fallback 5175, frontend HTML 200, dev JWKS 200 with one key, script syntax checks. Browser sign-in with a development-only account remains unverified; no account created.
 - ⚠️ [2026-12-29] Legacy `test/lesson.test.ts` run directly failed with `ECONNREFUSED` because it targets an unavailable unguarded DB; no development/production DB write occurred. Use guarded route integration suite for verification; do not mark legacy test passing.
-- ✅ [2026-12-29] Guarded lesson migration applied only to `faithlink_test`; authenticated learner route test passed 1/1 for church isolation, global visibility, section resume, concurrent completion, revision history. Backend TypeScript passed. Frontend focused lesson tests passed 3/3 before final lint fixes; rerun pending.
-- ? [2026-12-29] Communication guidance added to backend/frontend `AGENTS.md`; owner direction recorded in DECISIONS and frontend progress. Both documentation diffs checked; no application files, database operations, tests, or commits in this task.
 - ? [2026-12-29] Schema: nullable global owner, immutable published revisions with ordered sections and frozen metadata, per-revision progress, legacy completion retention. Guarded test migrations 0002/0003 applied to faithlink_test; no production migration.
 - ? [2026-12-29] API: GET /api/lessons, GET /api/lessons/:id, PUT progress, POST complete, GET history; publication/member checks at service boundary. Church authoring persists drafts/revisions; global authoring denied pending platform role.
 - ? [2026-12-29] Frontend replaces mock list with real paginated discovery, reader, section resume/completion, and accessible linked quiz player. Church lesson legacy member reads now use published revision to prevent draft exposure.
