@@ -1,6 +1,7 @@
 # Architecture Decisions Record (ADR) — FaithLink Backend
 
 ## Active
+D-020 | 2026-12-29 | gpt-6.3-astra | Install the three requested Addy Osmani planning skills in the backend repository and use them with the targeted MVP roadmap for a cross-repository Learning and Quiz plan | Owner explicitly requested skill installation if absent and an audit plus implementation plan before feature work | active
 D-016 | 2026-12-28 | gpt-6-sol | Use one Free schema-only development branch and a separate faithlink_test database for integration work | User approved one required Free compute and no production data copy | active
 D-017 | 2026-12-28 | gpt-6-astra | Use a test-only current-schema Drizzle baseline and ephemeral local JWKS for church route tests | Original journal omits later schema and tests must not use real Auth users or alter production migrations | active
 D-018 | 2026-12-28 | gpt-6-astra | Leave ProtonVPN disconnected after connectivity diagnosis | User explicitly requested full disconnection without reconnection; live database guard passes over WiFi | active

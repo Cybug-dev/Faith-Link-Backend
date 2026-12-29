@@ -1,9 +1,16 @@
 # Working Log — Faith-Link-Backend
 
 ## Current State
-✅ [2026-12-28] Guarded migration and authenticated church suite pass on faithlink_test over WiFi; ProtonVPN remains disconnected. Next: use the conventional subject and bullet body for future commits.
+✅ [2026-12-29] Learning and Quiz source audit and implementation plan prepared; three pinned Addy Osmani planning skills installed. Next: owner reviews the unresolved content and assessment contracts before feature implementation. ProtonVPN remains disconnected.
 
 ## Handoff
+- ✅ [2026-12-29] Read-only architecture audit and implementation sequence completed in the Learning & Quiz canvas; targeted MVP roadmap §§3–5, 7–8, security/UX sections checked. Exa cross-checked external skill and assessment guidance. Runtime learning tests remain UNVERIFIED; no feature or database changes.
+- ✅ [2026-12-29] All four installed skill files and upstream MIT license match GitHub blob hashes at pinned revision; `git diff --check` clean. Previous open-risk note that this was not a Git repository is stale: `git status` and `git diff` both work. Commit this seven-file documentation/skill change with a conventional subject and bullet body.
+- 🔄 [2026-12-29] Add upstream MIT license notice at `.agents/skills/ADDYOSMANI_LICENSE.txt` for the four pinned skill files; file accounting is now seven backend files including working.md and DECISIONS.md.
+- ⚠️ [2026-12-29] Scope authority discrepancy: AGENTS §9 names missing `FAITHLINK_MVP_ARCHITECTURE_PLAN.md`; latest owner instruction identifies existing `FAITHLINK_MVP_ROADMAP.md`. Use targeted roadmap sections for this audit and plan; no phase implementation starts.
+- ⚠️ [2026-12-29] Skill-installer helper failed because Python is unavailable (`python` alias and `py -3` both fail). Use pinned GitHub raw files for the same four skill files; verify hashes against downloaded source before planning.
+- 🔄 [2026-12-29] Plan (read-only feature audit): install pinned Addy Osmani `spec-driven-development`, `planning-and-task-breakdown`, and `api-and-interface-design` in `.agents/skills/`; inspect only Learning/Quiz roadmap sections and existing audit anchors; produce audit and ordered implementation plan without feature changes.
+- 🔄 Validate the four installed skill files and final diff; no database, frontend source, or feature implementation operations. Skill source revision: `addyosmani/agent-skills@702dac3bb2282d8c88c003acb15070e21331cd08`.
 - ✅ [2026-12-28] User-requested commit-message rule added to root AGENTS.md near ECC git-workflow and logged as D-019. Prior church integration task committed as b6daa1d; this documentation commit uses the new subject-plus-bullets format.
 - ✅ [2026-12-28] Connectivity resolved by disconnecting ProtonVPN per user instruction; leave it disconnected. Test URLs in ignored .env.test.local now explicitly use sslmode=verify-full. Live guard passes; test baseline journal has one entry; 12 tables, 26 indexes, 26 constraints match; no test-owned rows or rollback constraint remain. Church integration, permission, foundation, JWKS, guard, strict test typing, and tsc --noEmit pass. Focused diff review clean; committed as b6daa1d.
 - ?/?? [2026-12-28] Authenticated church route suite passed all assertions in one run; intentional rollback CHECK returned 500 and left no church/member. First failed run exposed a test-only module import shape, fixed for runtime; strict NodeNext typing still needs a narrow annotation. No production code changes.
@@ -23,9 +30,16 @@
 - NEXT_TASKS cites plan "§13" for Phase 7; plan numbering unverified. Plan wins. | needs decision
 - PROJECT_CONTEXT Doc Map says NEXT_TASKS has "Phase 6–7 upcoming"; Phase 6 is done. | needs doc fix
 - DECISIONS.md uses ADR format, not AGENTS §3 one-line format. | needs decision
-- Not a git repo; PROJECT_CONTEXT's mandatory `git diff` check can't run. | needs decision
+- Earlier "Not a git repo" note was stale; Git status and diff work. | handled
 
 ## Tasks
+### [2026-12-29] Learning & Quiz architecture audit and planning skills
+- **Files:** `.agents/skills/{spec-driven-development,planning-and-task-breakdown,api-and-interface-design}/`, license, `.agents/working.md`, `docs/AI/DECISIONS.md`; canvas artifact outside repository.
+- **Goal:** audit current Learning and Quiz architecture and map a safe implementation sequence from the MVP roadmap.
+- **Change:** installed three pinned Addy Osmani skills; documented capability inventory, contracts, risks, checkpoints, and phased roadmap.
+- **Status:** ✅ planning complete; no feature or database changes.
+- **Verification:** GitHub blob hashes match; `git diff --check` clean; runtime learning/quiz behavior not tested.
+
 ### [2026-10-13 00:12–00:26] Phase 6 — Results, Progress & Achievements
 - **Files:** `src/db/schema.ts`, `src/services/progress.ts`, `src/routes/profile.ts`, `src/services/quiz.ts`, `src/routes/lesson.ts`, `test/progress-achievements.test.ts`, `docs/AI/*`
 - **Goal:** Progress tracking, server-authoritative achievements, streak calculator, aggregated stats
