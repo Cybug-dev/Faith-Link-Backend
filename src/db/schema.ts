@@ -319,8 +319,47 @@ export const quizAttempts = pgTable(
     index("quiz_attempts_quiz_idx").on(table.quizId),
     index("quiz_attempts_user_idx").on(table.userId),
     index("quiz_attempts_status_idx").on(table.status),
+    uniqueIndex("quiz_attempts_one_in_progress_idx")
+      .on(table.quizId, table.userId)
+      .where(sql`${table.status} = 'in_progress'`),
   ]
 );
+
+/** An attempt's server-only grading material, frozen before the attempt is returned. */
+export type QuizAttemptSnapshot = {
+  version: 1;
+  quizId: string;
+  quizTitle: string;
+  passingScore: number | null;
+  questions: Array<{
+    id: string;
+    quizId: string;
+    text: string;
+    pointValue: number;
+    orderIndex: number;
+    createdAt: string;
+    updatedAt: string;
+    deletedAt: string | null;
+    options: Array<{
+      id: string;
+      questionId: string;
+      text: string;
+      isCorrect: boolean;
+      orderIndex: number;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+  }>;
+};
+
+/** Kept separate from quiz_attempts so normal attempt responses cannot leak answers. */
+export const quizAttemptSnapshots = pgTable("quiz_attempt_snapshots", {
+  attemptId: uuid("attempt_id")
+    .primaryKey()
+    .references(() => quizAttempts.id, { onDelete: "cascade" }),
+  snapshot: jsonb("snapshot").$type<QuizAttemptSnapshot>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 /**
  * Quiz Answers in public schema.
@@ -339,6 +378,8 @@ export const quizAnswers = pgTable(
       .references(() => quizQuestions.id, { onDelete: "cascade" }),
     selectedOptionId: uuid("selected_option_id")
       .references(() => quizOptions.id, { onDelete: "set null" }),
+    /** Original choice ID remains available after an author replaces option rows. */
+    selectedOptionSnapshotId: uuid("selected_option_snapshot_id"),
     isCorrect: boolean("is_correct").notNull().default(false),
     pointsAwarded: integer("points_awarded").notNull().default(0),
     submittedAt: timestamp("submitted_at", { withTimezone: true }).defaultNow().notNull(),

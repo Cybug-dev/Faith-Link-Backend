@@ -60,16 +60,18 @@ async function verifySchema(connectionString) {
     await client.connect();
     const { rows } = await client.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");
     const found = new Set(rows.map((row) => row.table_name));
-    const requiredTables = ["profiles", "churches", "church_members", "church_primary_transfers", "lessons", "lesson_completions", "quizzes", "quiz_questions", "quiz_options", "quiz_attempts", "quiz_answers", "user_achievements"];
+    const requiredTables = ["profiles", "churches", "church_members", "church_primary_transfers", "lessons", "lesson_completions", "quizzes", "quiz_questions", "quiz_options", "quiz_attempts", "quiz_attempt_snapshots", "quiz_answers", "user_achievements"];
     if (requiredTables.some((table) => !found.has(table))) throw new Error("Test database schema is incomplete");
     const { rows: constraints } = await client.query("SELECT conname FROM pg_constraint WHERE conname IN ('church_members_role_valid', 'church_members_status_valid', 'church_members_primary_is_admin')");
     if (constraints.length !== 3) throw new Error("Test membership constraints are incomplete");
-    const requiredIndexes = ["churches_slug_idx", "church_members_church_user_idx", "church_members_one_primary_idx", "church_primary_transfers_one_pending_idx"];
+    const requiredIndexes = ["churches_slug_idx", "church_members_church_user_idx", "church_members_one_primary_idx", "church_primary_transfers_one_pending_idx", "quiz_attempts_one_in_progress_idx"];
     const { rows: indexes } = await client.query("SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname = ANY($1)", [requiredIndexes]);
     if (indexes.length !== requiredIndexes.length) throw new Error("Test tenant and primary-admin indexes are incomplete");
     const requiredForeignKeys = ["church_members_church_id_churches_id_fk", "church_members_user_id_profiles_user_id_fk", "church_primary_transfers_church_id_churches_id_fk"];
     const { rows: foreignKeys } = await client.query("SELECT conname FROM pg_constraint WHERE contype = 'f' AND conname = ANY($1)", [requiredForeignKeys]);
     if (foreignKeys.length !== requiredForeignKeys.length) throw new Error("Test membership relationships are incomplete");
+    const { rows: snapshotColumns } = await client.query("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'quiz_answers' AND column_name = 'selected_option_snapshot_id'");
+    if (snapshotColumns.length !== 1) throw new Error("Test answer snapshot column is missing");
   } finally {
     await client.end().catch(() => {});
   }
@@ -77,19 +79,22 @@ async function verifySchema(connectionString) {
 
 async function main() {
   const mode = process.argv[2] ?? "check";
-  if (!["check", "migrate", "integration"].includes(mode) || process.argv.length > 3) throw new Error("Unknown guarded test command");
+  if (!["check", "generate", "migrate", "church", "quiz", "integration"].includes(mode) || process.argv.length > 3) throw new Error("Unknown guarded test command");
   const testEnv = await verifyTestDatabase();
   if (mode !== "check") {
-    if (mode === "integration") await verifySchema(testEnv.DATABASE_URL);
-    const args = mode === "migrate"
-      ? ["node_modules/drizzle-kit/bin.cjs", "migrate", "--config", "drizzle.test.config.ts"]
-      : ["--import", "tsx", "test/church-integration.test.ts"];
-    const child = spawnSync(process.execPath, args, {
-      env: { ...process.env, ...testEnv, FAITHLINK_TEST_ENV_LOADED: "true" },
-      stdio: "inherit",
-    });
-    if (child.error) throw child.error;
-    process.exitCode = child.status ?? 1;
+    if (["church", "quiz", "integration"].includes(mode)) await verifySchema(testEnv.DATABASE_URL);
+    const commands = mode === "generate" || mode === "migrate"
+      ? [["node_modules/drizzle-kit/bin.cjs", mode, "--config", "drizzle.test.config.ts"]]
+      : (mode === "integration" ? ["church", "quiz"] : [mode]).map((suite) => ["--import", "tsx", `test/${suite === "church" ? "church-integration" : "quiz-security-integration"}.test.ts`]);
+    for (const args of commands) {
+      const child = spawnSync(process.execPath, args, {
+        env: { ...process.env, ...testEnv, FAITHLINK_TEST_ENV_LOADED: "true" },
+        stdio: "inherit",
+      });
+      if (child.error) throw child.error;
+      process.exitCode = child.status ?? 1;
+      if (process.exitCode !== 0) break;
+    }
     if (mode === "migrate" && process.exitCode === 0) await verifySchema(testEnv.DATABASE_URL);
   }
 }

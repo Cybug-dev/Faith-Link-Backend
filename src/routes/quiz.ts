@@ -110,6 +110,9 @@ quizRouter.post("/:id/quizzes", requireAuth, requireChurchPermission("quizzes.ma
     const quiz = await createQuiz(churchId, userId, validation.data);
     return c.json({ message: "Quiz created successfully", quiz }, 201);
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith("BAD_REQUEST: ")) {
+      return c.json({ error: `Bad Request: ${err.message.slice(13)}` }, 400);
+    }
     console.error("Error creating quiz:", err);
     return c.json({ error: "Internal Server Error: Failed to create quiz" }, 500);
   }
@@ -155,6 +158,12 @@ quizRouter.put("/:id/quizzes/:quizId", requireAuth, requireChurchPermission("qui
     const updated = await updateQuiz(existing, validation.data);
     return c.json({ message: "Quiz updated successfully", quiz: updated });
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith("BAD_REQUEST: ")) {
+      return c.json({ error: `Bad Request: ${err.message.slice(13)}` }, 400);
+    }
+    if (err instanceof Error && err.message.startsWith("NOT_FOUND: ")) {
+      return c.json({ error: `Not Found: ${err.message.slice(11)}` }, 404);
+    }
     console.error("Error updating quiz:", err);
     return c.json({ error: "Internal Server Error: Failed to update quiz" }, 500);
   }
@@ -224,6 +233,9 @@ quizRouter.post("/:id/quizzes/:quizId/attempts", requireAuth, requireTenantRole(
     }
     if (message.startsWith("BAD_REQUEST")) {
       return c.json({ error: `Bad Request: ${message.replace("BAD_REQUEST: ", "")}` }, 400);
+    }
+    if (message.startsWith("CONFLICT")) {
+      return c.json({ error: `Conflict: ${message.replace("CONFLICT: ", "")}` }, 409);
     }
     console.error("Error starting quiz attempt:", err);
     return c.json({ error: "Internal Server Error: Failed to start quiz attempt" }, 500);

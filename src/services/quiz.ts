@@ -6,6 +6,8 @@ import {
   quizOptions,
   quizAttempts,
   quizAnswers,
+  quizAttemptSnapshots,
+  lessons,
   type Quiz,
   type QuizQuestion,
   type QuizOption,
@@ -14,6 +16,7 @@ import {
 } from "../db/schema.js";
 import type { CreateQuizInput, UpdateQuizInput } from "../validation/quiz.js";
 import { syncUserAchievements } from "./progress.js";
+import { assertSingleCorrectOption, createAttemptSnapshot, publicAttemptQuestions } from "./quiz-snapshot.js";
 
 // ---------------------------------------------------------------------------
 // Read types
@@ -31,8 +34,11 @@ export type QuizWithQuestions = Quiz & {
  * Fetches all non-deleted questions with their options for a quiz.
  * Used internally and by the GET detail endpoint.
  */
-async function fetchQuestionsWithOptions(quizId: string): Promise<(QuizQuestion & { options: QuizOption[] })[]> {
-  const questions = await db
+async function fetchQuestionsWithOptions(
+  quizId: string,
+  database: Pick<typeof db, "select"> = db
+): Promise<(QuizQuestion & { options: QuizOption[] })[]> {
+  const questions = await database
     .select()
     .from(quizQuestions)
     .where(and(eq(quizQuestions.quizId, quizId), isNull(quizQuestions.deletedAt)));
@@ -40,7 +46,7 @@ async function fetchQuestionsWithOptions(quizId: string): Promise<(QuizQuestion 
   if (questions.length === 0) return [];
 
   const questionIds = questions.map((q) => q.id);
-  const options = await db
+  const options = await database
     .select()
     .from(quizOptions)
     .where(inArray(quizOptions.questionId, questionIds));
@@ -133,6 +139,14 @@ export async function createQuiz(
   input: CreateQuizInput
 ): Promise<QuizWithQuestions> {
   return db.transaction(async (tx) => {
+    if (input.lessonId) {
+      const [lesson] = await tx.select({ status: lessons.status }).from(lessons)
+        .where(and(eq(lessons.id, input.lessonId), eq(lessons.churchId, churchId))).limit(1);
+      if (!lesson || lesson.status === "archived" || (input.status === "published" && lesson.status !== "published")) {
+        throw new Error("BAD_REQUEST: Lesson is not available in this church");
+      }
+    }
+
     // 1. Insert the quiz row
     const [quiz] = await tx
       .insert(quizzes)
@@ -152,6 +166,7 @@ export async function createQuiz(
     const createdQuestions: (QuizQuestion & { options: QuizOption[] })[] = [];
 
     for (const qInput of input.questions) {
+      assertSingleCorrectOption(qInput.options);
       const [question] = await tx
         .insert(quizQuestions)
         .values({
@@ -189,8 +204,8 @@ export async function createQuiz(
  * - Questions without an `id` are inserted as new rows.
  * - Existing questions whose `id` is absent from the payload are soft-deleted
  *   (deletedAt = now). Their options remain intact for Phase 6 audit.
- * - Options are always hard-replaced per question (delete + re-insert)
- *   because quiz options are not independently identified by the client.
+ * - Supplied option IDs must belong to the question; omitted fields are read
+ *   from the original option before the question's option set is replaced.
  *
  * @param quiz    - Existing quiz row (already fetched and tenant-verified)
  * @param input   - Validated update payload
@@ -200,6 +215,21 @@ export async function updateQuiz(
   input: UpdateQuizInput
 ): Promise<QuizWithQuestions> {
   return db.transaction(async (tx) => {
+    const [currentQuiz] = await tx.select().from(quizzes)
+      .where(and(eq(quizzes.id, quiz.id), eq(quizzes.churchId, quiz.churchId), isNull(quizzes.deletedAt)))
+      .limit(1).for("update");
+    if (!currentQuiz) throw new Error("NOT_FOUND: Quiz not found in this church");
+
+    const nextStatus = input.status ?? currentQuiz.status;
+    const nextLessonId = input.lessonId === undefined ? currentQuiz.lessonId : input.lessonId;
+    if (nextLessonId) {
+      const [lesson] = await tx.select({ status: lessons.status }).from(lessons)
+        .where(and(eq(lessons.id, nextLessonId), eq(lessons.churchId, quiz.churchId))).limit(1);
+      if (!lesson || lesson.status === "archived" || (nextStatus === "published" && lesson.status !== "published")) {
+        throw new Error("BAD_REQUEST: Lesson is not available in this church");
+      }
+    }
+
     // 1. Update quiz metadata if any top-level fields changed
     const metaUpdate: Partial<typeof quizzes.$inferInsert> = {};
     if (input.title !== undefined) metaUpdate.title = input.title;
@@ -209,19 +239,20 @@ export async function updateQuiz(
     if (input.passingScore !== undefined) metaUpdate.passingScore = input.passingScore ?? null;
     if (input.orderIndex !== undefined) metaUpdate.orderIndex = input.orderIndex;
 
-    let updatedQuiz = quiz;
+    let updatedQuiz = currentQuiz;
     if (Object.keys(metaUpdate).length > 0) {
       const [row] = await tx
         .update(quizzes)
         .set({ ...metaUpdate, updatedAt: new Date() })
-        .where(eq(quizzes.id, quiz.id))
+        .where(and(eq(quizzes.id, quiz.id), eq(quizzes.churchId, quiz.churchId)))
         .returning();
       updatedQuiz = row;
     }
 
     // 2. If questions not provided, just reload and return
     if (!input.questions) {
-      const questions = await fetchQuestionsWithOptions(quiz.id);
+      const questions = await fetchQuestionsWithOptions(quiz.id, tx);
+      if (nextStatus === "published") createAttemptSnapshot(updatedQuiz, questions);
       return { ...updatedQuiz, questions };
     }
 
@@ -237,13 +268,16 @@ export async function updateQuiz(
       .where(and(eq(quizQuestions.quizId, quiz.id), isNull(quizQuestions.deletedAt)));
 
     const existingIds = existingRows.map((r) => r.id);
+    if (new Set(incomingIds).size !== incomingIds.length || incomingIds.some((id) => !existingIds.includes(id))) {
+      throw new Error("BAD_REQUEST: Question does not belong to this quiz");
+    }
     const toSoftDelete = existingIds.filter((id) => !incomingIds.includes(id));
 
     if (toSoftDelete.length > 0) {
       await tx
         .update(quizQuestions)
         .set({ deletedAt: new Date(), updatedAt: new Date() })
-        .where(inArray(quizQuestions.id, toSoftDelete));
+        .where(and(eq(quizQuestions.quizId, quiz.id), inArray(quizQuestions.id, toSoftDelete)));
     }
 
     const updatedQuestions: (QuizQuestion & { options: QuizOption[] })[] = [];
@@ -261,16 +295,18 @@ export async function updateQuiz(
         const [updated] = await tx
           .update(quizQuestions)
           .set(patch)
-          .where(eq(quizQuestions.id, qInput.id))
+          .where(and(eq(quizQuestions.id, qInput.id), eq(quizQuestions.quizId, quiz.id), isNull(quizQuestions.deletedAt)))
           .returning();
+        if (!updated) throw new Error("BAD_REQUEST: Question does not belong to this quiz");
         question = updated;
       } else {
+        if (!qInput.text || !qInput.options) throw new Error("BAD_REQUEST: New questions require text and options");
         // Insert new question
         const [inserted] = await tx
           .insert(quizQuestions)
           .values({
             quizId: quiz.id,
-            text: qInput.text ?? "",
+            text: qInput.text,
             pointValue: qInput.pointValue ?? 1,
             orderIndex: qInput.orderIndex ?? 0,
           })
@@ -278,19 +314,28 @@ export async function updateQuiz(
         question = inserted;
       }
 
-      // Replace options for this question (hard-replace: simpler for client, options have no stable identity)
+      // Resolve supplied IDs before replacement so an unrelated option cannot be used as an update target.
       if (qInput.options !== undefined) {
+        const previousOptions = await tx.select().from(quizOptions).where(eq(quizOptions.questionId, question.id));
+        const previousById = new Map(previousOptions.map((option) => [option.id, option]));
+        const optionIds = qInput.options.map((option) => option.id).filter((id): id is string => Boolean(id));
+        if (new Set(optionIds).size !== optionIds.length) throw new Error("BAD_REQUEST: Duplicate option ID");
+        const resolvedOptions = qInput.options.map((option) => {
+          const previous = option.id ? previousById.get(option.id) : undefined;
+          if (option.id && !previous) throw new Error("BAD_REQUEST: Option does not belong to this question");
+          if (!option.text && !previous) throw new Error("BAD_REQUEST: New options require text");
+          return {
+            questionId: question.id,
+            text: option.text ?? previous!.text,
+            isCorrect: option.isCorrect ?? previous?.isCorrect ?? false,
+            orderIndex: option.orderIndex ?? previous?.orderIndex ?? 0,
+          };
+        });
+        assertSingleCorrectOption(resolvedOptions);
         await tx.delete(quizOptions).where(eq(quizOptions.questionId, question.id));
         const newOptions = await tx
           .insert(quizOptions)
-          .values(
-            qInput.options.map((opt) => ({
-              questionId: question.id,
-              text: opt.text ?? "",
-              isCorrect: opt.isCorrect ?? false,
-              orderIndex: opt.orderIndex ?? 0,
-            }))
-          )
+          .values(resolvedOptions)
           .returning();
         updatedQuestions.push({ ...question, options: newOptions });
       } else {
@@ -299,10 +344,12 @@ export async function updateQuiz(
           .select()
           .from(quizOptions)
           .where(eq(quizOptions.questionId, question.id));
+        assertSingleCorrectOption(existingOptions);
         updatedQuestions.push({ ...question, options: existingOptions });
       }
     }
 
+    createAttemptSnapshot(updatedQuiz, updatedQuestions);
     return { ...updatedQuiz, questions: updatedQuestions };
   });
 }
@@ -326,7 +373,8 @@ export async function softDeleteQuiz(quizId: string): Promise<void> {
 
 export type AttemptWithAnswers = QuizAttempt & {
   quizTitle: string;
-  answers: QuizAnswer[];
+  answers: Array<Omit<QuizAnswer, "selectedOptionSnapshotId" | "isCorrect" | "pointsAwarded"> &
+    Partial<Pick<QuizAnswer, "isCorrect" | "pointsAwarded">>>;
 };
 
 /**
@@ -338,75 +386,47 @@ export async function startQuizAttempt(
   quizId: string,
   userId: string,
   isLeader: boolean
-): Promise<{ attempt: QuizAttempt; questions: (QuizQuestion & { options: QuizOption[] })[] }> {
-  // 1. Verify quiz exists and is available
-  const [quiz] = await db
-    .select()
-    .from(quizzes)
-    .where(
-      and(
-        eq(quizzes.id, quizId),
-        eq(quizzes.churchId, churchId),
-        isNull(quizzes.deletedAt),
-        isLeader ? undefined : eq(quizzes.status, "published")
-      )
-    )
-    .limit(1);
+): Promise<{ attempt: QuizAttempt; questions: ReturnType<typeof publicAttemptQuestions> }> {
+  return db.transaction(async (tx) => {
+    // Quiz edits acquire this same lock, so the copied questions and scoring rules agree.
+    const [quiz] = await tx.select().from(quizzes)
+      .where(and(eq(quizzes.id, quizId), eq(quizzes.churchId, churchId), isNull(quizzes.deletedAt),
+        isLeader ? undefined : eq(quizzes.status, "published")))
+      .limit(1).for("update");
+    if (!quiz) throw new Error("NOT_FOUND: Quiz not found or not available");
 
-  if (!quiz) {
-    throw new Error("NOT_FOUND: Quiz not found or not available");
-  }
+    const [existingAttempt] = await tx.select().from(quizAttempts)
+      .where(and(eq(quizAttempts.churchId, churchId), eq(quizAttempts.quizId, quizId),
+        eq(quizAttempts.userId, userId), eq(quizAttempts.status, "in_progress"))).limit(1);
+    if (existingAttempt) {
+      const [frozen] = await tx.select().from(quizAttemptSnapshots)
+        .where(eq(quizAttemptSnapshots.attemptId, existingAttempt.id)).limit(1);
+      if (frozen) return { attempt: existingAttempt, questions: publicAttemptQuestions(frozen.snapshot) };
+      // Pre-migration attempts cannot be reconstructed from mutable quiz rows.
+      await tx.update(quizAttempts).set({ status: "invalidated", updatedAt: new Date() })
+        .where(and(eq(quizAttempts.id, existingAttempt.id), eq(quizAttempts.status, "in_progress")));
+    }
 
-  // 2. Fetch questions
-  const questions = await fetchQuestionsWithOptions(quizId);
-  if (questions.length === 0) {
-    throw new Error("BAD_REQUEST: Quiz has no questions available");
-  }
-
-  // Sanitize options to avoid leaking isCorrect to members
-  const sanitizedQuestions = isLeader
-    ? questions
-    : questions.map((q) => ({
-        ...q,
-        options: q.options.map(({ isCorrect, ...opt }) => opt as QuizOption),
-      }));
-
-  // 3. Check for existing in_progress attempt
-  const [existingAttempt] = await db
-    .select()
-    .from(quizAttempts)
-    .where(
-      and(
-        eq(quizAttempts.churchId, churchId),
-        eq(quizAttempts.quizId, quizId),
-        eq(quizAttempts.userId, userId),
-        eq(quizAttempts.status, "in_progress")
-      )
-    )
-    .limit(1);
-
-  if (existingAttempt) {
-    return { attempt: existingAttempt, questions: sanitizedQuestions };
-  }
-
-  // 4. Calculate total possible points
-  const maxScore = questions.reduce((sum, q) => sum + (q.pointValue || 1), 0);
-
-  // 5. Create new attempt
-  const [newAttempt] = await db
-    .insert(quizAttempts)
-    .values({
-      churchId,
-      quizId,
-      userId,
-      status: "in_progress",
-      maxScore,
-      totalQuestions: questions.length,
-      startedAt: new Date(),
-    })
-    .returning();
-
-  return { attempt: newAttempt, questions: sanitizedQuestions };
+    const questions = await fetchQuestionsWithOptions(quizId, tx);
+    const snapshot = createAttemptSnapshot(quiz, questions);
+    const maxScore = snapshot.questions.reduce((sum, question) => sum + question.pointValue, 0);
+    const [newAttempt] = await tx.insert(quizAttempts).values({
+      churchId, quizId, userId, status: "in_progress", maxScore,
+      totalQuestions: snapshot.questions.length, startedAt: new Date(),
+    }).onConflictDoNothing().returning();
+    if (!newAttempt) {
+      const [winner] = await tx.select().from(quizAttempts)
+        .where(and(eq(quizAttempts.quizId, quizId), eq(quizAttempts.userId, userId),
+          eq(quizAttempts.status, "in_progress"))).limit(1);
+      if (!winner) throw new Error("CONFLICT: Attempt start is already in progress");
+      const [frozen] = await tx.select().from(quizAttemptSnapshots)
+        .where(eq(quizAttemptSnapshots.attemptId, winner.id)).limit(1);
+      if (!frozen) throw new Error("CONFLICT: Attempt snapshot is not available yet");
+      return { attempt: winner, questions: publicAttemptQuestions(frozen.snapshot) };
+    }
+    await tx.insert(quizAttemptSnapshots).values({ attemptId: newAttempt.id, snapshot });
+    return { attempt: newAttempt, questions: publicAttemptQuestions(snapshot) };
+  });
 }
 
 /**
@@ -441,11 +461,11 @@ export async function getQuizAttempt(
     .from(quizAnswers)
     .where(eq(quizAnswers.attemptId, attemptId));
 
-  // If in_progress and not leader, sanitize isCorrect & pointsAwarded on answers
-  const sanitizedAnswers =
-    !isLeader && attempt.attempt.status === "in_progress"
-      ? answers.map(({ isCorrect, pointsAwarded, ...ans }) => ans as QuizAnswer)
-      : answers;
+  // The snapshot choice ID survives option replacement; hide grading until completion.
+  const sanitizedAnswers = answers.map(({ selectedOptionSnapshotId, isCorrect, pointsAwarded, ...answer }) => {
+    const visible = { ...answer, selectedOptionId: selectedOptionSnapshotId ?? answer.selectedOptionId };
+    return attempt.attempt.status === "in_progress" ? visible : { ...visible, isCorrect, pointsAwarded };
+  });
 
   return {
     ...attempt.attempt,
@@ -465,95 +485,46 @@ export async function submitQuizAnswer(
   questionId: string,
   selectedOptionId: string
 ): Promise<{ message: string; answer: Partial<QuizAnswer> }> {
-  // 1. Fetch and validate attempt
-  const [attempt] = await db
-    .select()
-    .from(quizAttempts)
-    .where(
-      and(
-        eq(quizAttempts.id, attemptId),
-        eq(quizAttempts.churchId, churchId),
-        eq(quizAttempts.userId, userId)
-      )
-    )
-    .limit(1);
+  return db.transaction(async (tx) => {
+    // Completion takes the same row lock, preventing an answer from landing after scoring.
+    const [attempt] = await tx.select().from(quizAttempts)
+      .where(and(eq(quizAttempts.id, attemptId), eq(quizAttempts.churchId, churchId),
+        eq(quizAttempts.userId, userId))).limit(1).for("update");
+    if (!attempt) throw new Error("NOT_FOUND: Attempt not found");
+    if (attempt.status !== "in_progress") throw new Error(`CONFLICT: Attempt is already ${attempt.status}`);
 
-  if (!attempt) {
-    throw new Error("NOT_FOUND: Attempt not found");
-  }
+    const [frozen] = await tx.select().from(quizAttemptSnapshots)
+      .where(eq(quizAttemptSnapshots.attemptId, attempt.id)).limit(1);
+    if (!frozen) throw new Error("CONFLICT: Legacy attempt cannot be scored safely; start again");
+    const question = frozen.snapshot.questions.find((item) => item.id === questionId);
+    if (!question) throw new Error("BAD_REQUEST: Invalid question ID for this attempt");
+    assertSingleCorrectOption(question.options);
+    const option = question.options.find((item) => item.id === selectedOptionId);
+    if (!option) throw new Error("BAD_REQUEST: Invalid option ID for this question");
 
-  if (attempt.status !== "in_progress") {
-    throw new Error(`CONFLICT: Attempt is already ${attempt.status}`);
-  }
-
-  // 2. Validate question belongs to this quiz
-  const [question] = await db
-    .select()
-    .from(quizQuestions)
-    .where(
-      and(
-        eq(quizQuestions.id, questionId),
-        eq(quizQuestions.quizId, attempt.quizId),
-        isNull(quizQuestions.deletedAt)
-      )
-    )
-    .limit(1);
-
-  if (!question) {
-    throw new Error("BAD_REQUEST: Invalid question ID for this quiz");
-  }
-
-  // 3. Validate option belongs to this question and check correctness
-  const [option] = await db
-    .select()
-    .from(quizOptions)
-    .where(
-      and(
-        eq(quizOptions.id, selectedOptionId),
-        eq(quizOptions.questionId, questionId)
-      )
-    )
-    .limit(1);
-
-  if (!option) {
-    throw new Error("BAD_REQUEST: Invalid option ID for this question");
-  }
-
-  const isCorrect = option.isCorrect;
-  const pointsAwarded = isCorrect ? question.pointValue : 0;
-
-  // 4. Upsert answer idempotently
-  const [saved] = await db
-    .insert(quizAnswers)
-    .values({
-      attemptId,
-      questionId,
-      selectedOptionId,
-      isCorrect,
-      pointsAwarded,
-      submittedAt: new Date(),
-    })
-    .onConflictDoUpdate({
+    // Snapshot-backed answers do not depend on a mutable option row or its FK.
+    const pointsAwarded = option.isCorrect ? question.pointValue : 0;
+    const [saved] = await tx.insert(quizAnswers).values({
+      attemptId, questionId, selectedOptionId: null,
+      selectedOptionSnapshotId: selectedOptionId,
+      isCorrect: option.isCorrect, pointsAwarded, submittedAt: new Date(),
+    }).onConflictDoUpdate({
       target: [quizAnswers.attemptId, quizAnswers.questionId],
       set: {
-        selectedOptionId,
-        isCorrect,
-        pointsAwarded,
-        submittedAt: new Date(),
+        selectedOptionId: null,
+        selectedOptionSnapshotId: selectedOptionId,
+        isCorrect: option.isCorrect, pointsAwarded, submittedAt: new Date(),
       },
-    })
-    .returning();
+    }).returning();
 
-  return {
-    message: "Answer recorded successfully",
-    answer: {
-      id: saved.id,
-      attemptId: saved.attemptId,
-      questionId: saved.questionId,
-      selectedOptionId: saved.selectedOptionId,
-      submittedAt: saved.submittedAt,
-    },
-  };
+    return {
+      message: "Answer recorded successfully",
+      answer: {
+        id: saved.id, attemptId: saved.attemptId, questionId: saved.questionId,
+        selectedOptionId, submittedAt: saved.submittedAt,
+      },
+    };
+  });
 }
 
 /**
@@ -566,56 +537,36 @@ export async function completeQuizAttempt(
   userId: string
 ): Promise<QuizAttempt> {
   const result = await db.transaction(async (tx) => {
-    // 1. Fetch attempt with quiz info
-    const [row] = await tx
-      .select({
-        attempt: quizAttempts,
-        passingScore: quizzes.passingScore,
-      })
-      .from(quizAttempts)
-      .innerJoin(quizzes, eq(quizAttempts.quizId, quizzes.id))
-      .where(
-        and(
-          eq(quizAttempts.id, attemptId),
-          eq(quizAttempts.churchId, churchId),
-          eq(quizAttempts.userId, userId)
-        )
-      )
-      .limit(1);
+    const [attempt] = await tx.select().from(quizAttempts)
+      .where(and(eq(quizAttempts.id, attemptId), eq(quizAttempts.churchId, churchId),
+        eq(quizAttempts.userId, userId))).limit(1).for("update");
+    if (!attempt) throw new Error("NOT_FOUND: Attempt not found");
+    if (attempt.status === "completed") return { attempt, didComplete: false };
+    if (attempt.status !== "in_progress") throw new Error(`CONFLICT: Attempt is already ${attempt.status}`);
 
-    if (!row) {
-      throw new Error("NOT_FOUND: Attempt not found");
+    const [frozen] = await tx.select().from(quizAttemptSnapshots)
+      .where(eq(quizAttemptSnapshots.attemptId, attemptId)).limit(1);
+    if (!frozen) throw new Error("CONFLICT: Legacy attempt cannot be scored safely; start again");
+    const snapshot = frozen.snapshot;
+    if (snapshot.quizId !== attempt.quizId || snapshot.version !== 1) {
+      throw new Error("CONFLICT: Attempt snapshot is invalid");
     }
-
-    const { attempt, passingScore } = row;
-
-    // Idempotent: return existing completed attempt
-    if (attempt.status === "completed") {
-      return attempt;
+    const answers = await tx.select().from(quizAnswers).where(eq(quizAnswers.attemptId, attemptId));
+    let score = 0;
+    let correctCount = 0;
+    for (const answer of answers) {
+      const question = snapshot.questions.find((item) => item.id === answer.questionId);
+      const option = question?.options.find((item) => item.id === (answer.selectedOptionSnapshotId ?? answer.selectedOptionId));
+      if (!question || !option) throw new Error("CONFLICT: Attempt answer does not match its snapshot");
+      assertSingleCorrectOption(question.options);
+      if (option.isCorrect) {
+        score += question.pointValue;
+        correctCount++;
+      }
     }
-
-    if (attempt.status !== "in_progress") {
-      throw new Error(`CONFLICT: Attempt is already ${attempt.status}`);
-    }
-
-    // 2. Fetch all questions for max score calculation
-    const questions = await tx
-      .select()
-      .from(quizQuestions)
-      .where(and(eq(quizQuestions.quizId, attempt.quizId), isNull(quizQuestions.deletedAt)));
-
-    const maxScore = questions.reduce((sum, q) => sum + (q.pointValue || 1), 0);
-
-    // 3. Fetch all submitted answers
-    const answers = await tx
-      .select()
-      .from(quizAnswers)
-      .where(eq(quizAnswers.attemptId, attemptId));
-
-    const score = answers.reduce((sum, a) => sum + (a.pointsAwarded || 0), 0);
-    const correctCount = answers.filter((a) => a.isCorrect).length;
+    const maxScore = snapshot.questions.reduce((sum, question) => sum + question.pointValue, 0);
     const percentage = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
-    const isPassed = passingScore !== null && passingScore !== undefined ? percentage >= passingScore : true;
+    const isPassed = snapshot.passingScore !== null ? percentage >= snapshot.passingScore : true;
 
     const [completed] = await tx
       .update(quizAttempts)
@@ -625,23 +576,24 @@ export async function completeQuizAttempt(
         maxScore,
         percentage,
         correctCount,
-        totalQuestions: questions.length,
+        totalQuestions: snapshot.questions.length,
         isPassed,
         completedAt: new Date(),
         updatedAt: new Date(),
       })
-      .where(eq(quizAttempts.id, attemptId))
+      .where(and(eq(quizAttempts.id, attemptId), eq(quizAttempts.status, "in_progress")))
       .returning();
-
-    return completed;
+    if (!completed) throw new Error("CONFLICT: Attempt was completed concurrently");
+    return { attempt: completed, didComplete: true };
   });
 
-  // Evaluate achievements in background
-  syncUserAchievements(userId).catch((err) =>
-    console.error("Error evaluating achievements on quiz completion:", err)
-  );
+  if (result.didComplete) {
+    syncUserAchievements(userId).catch((err) =>
+      console.error("Error evaluating achievements on quiz completion:", err)
+    );
+  }
 
-  return result;
+  return result.attempt;
 }
 
 /**

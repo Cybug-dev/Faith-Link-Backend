@@ -41,7 +41,10 @@ const createQuestionSchema = z.object({
   options: z
     .array(createOptionSchema)
     .min(2, "Each question must have at least 2 options")
-    .max(10, "A question may have at most 10 options"),
+    .max(10, "A question may have at most 10 options")
+    .refine((options) => options.filter((option) => option.isCorrect).length === 1, {
+      message: "Each question must have exactly one correct option",
+    }),
 });
 
 const updateQuestionSchema = z.object({
@@ -59,6 +62,15 @@ const updateQuestionSchema = z.object({
     .min(2, "Each question must have at least 2 options")
     .max(10, "A question may have at most 10 options")
     .optional(),
+}).superRefine((question, context) => {
+  if (!question.id && (!question.text || !question.options)) {
+    context.addIssue({ code: "custom", message: "New questions require text and options" });
+  }
+  for (const [index, option] of (question.options ?? []).entries()) {
+    if (!option.id && !option.text) {
+      context.addIssue({ code: "custom", path: ["options", index, "text"], message: "New options require text" });
+    }
+  }
 });
 
 // ---------------------------------------------------------------------------

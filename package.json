@@ -2,8 +2,10 @@
   "scripts": {
     "dev": "neon dev",
     "db:check:test": "node scripts/test-env.mjs",
+    "db:generate:test": "node scripts/test-env.mjs generate",
     "db:migrate:test": "node scripts/test-env.mjs migrate",
-    "test:church": "node scripts/test-env.mjs integration",
+    "test:church": "node scripts/test-env.mjs church",
+    "test:quiz-security": "node scripts/test-env.mjs quiz",
     "test:integration": "node scripts/test-env.mjs integration"
   },
   "dependencies": {

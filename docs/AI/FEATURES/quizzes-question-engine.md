@@ -6,6 +6,9 @@ multi-question quizzes with ordered answer options, role-based authoring,
 draft/published/archived status, and optional lesson linkage.
 
 ## Scope
+- Milestone 1: quiz and option updates verify their owning quiz/question, and linked lessons must be available in the same church; each question has one correct option.
+- New attempts freeze server-only question, option, and scoring data; legacy completed attempts remain unchanged, while legacy in-progress attempts restart with a fresh snapshot. Test-only migration `0001_handy_omega_sentinel` covers snapshot storage and concurrent-start uniqueness.
+
 - Church-scoped quizzes with optional link to a parent lesson
 - Ordered questions with ordered answer options per question
 - Soft-delete on quizzes and questions (hard-delete on options)
@@ -44,8 +47,8 @@ draft/published/archived status, and optional lesson linkage.
 - **Full-replace strategy for question updates**: client sends the complete
   desired question set; missing questions are soft-deleted. Simpler than
   a patch-by-ID API for a nested resource.
-- **Options hard-replaced per question on update**: options have no stable
-  client-visible identity; replace-on-update is safe and simpler.
+- **Options hard-replaced per question on update**: attempts now retain a server-only
+  snapshot and the selected option's original ID, so replacements do not rewrite results.
 - **Soft-delete on quizzes and questions**: Phase 6 attempt records will
   reference quiz/question IDs; hard-deleting them would orphan those records.
 - **`lessonId` optional FK with `ON DELETE SET NULL`**: deleting a lesson
