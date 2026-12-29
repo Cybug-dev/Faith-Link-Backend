@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { verifyTestDatabase } from "./test-env.mjs";
 
@@ -26,7 +28,9 @@ export async function verifyLocalEnvironment() {
   if (local.DATABASE_URL !== test.DATABASE_URL || local.DATABASE_URL_UNPOOLED !== test.DATABASE_URL_UNPOOLED) {
     throw new Error("Local backend database URLs do not match the verified test target");
   }
-  return true;
+  return local;
 }
 
-verifyLocalEnvironment().catch((error) => { console.error(error.message); process.exitCode = 1; });
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  verifyLocalEnvironment().catch((error) => { console.error(error.message); process.exitCode = 1; });
+}

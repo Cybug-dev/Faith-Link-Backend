@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "dev": "node scripts/verify-local-env.mjs && neon dev",
+    "dev": "node --import tsx scripts/dev-local.mjs",
     "db:check:test": "node scripts/test-env.mjs",
     "db:generate:test": "node scripts/test-env.mjs generate",
     "db:migrate:test": "node scripts/test-env.mjs migrate",

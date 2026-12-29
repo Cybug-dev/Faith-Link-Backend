@@ -1,6 +1,8 @@
 # Architecture Decisions Record (ADR) — FaithLink Backend
 
 ## Active
+D-026 | 2026-12-29 | gpt-6.3-astra | Enable Neon Auth only on the verified development branch and connect ignored local frontend/backend settings to it | Owner explicitly approved branch-local Auth provisioning; production must remain untouched | active
+D-027 | 2026-12-29 | gpt-6.3-astra | Run the local Hono API through a guarded localhost adapter using ignored development settings | Neon CLI login expired and silently skipped branch environment injection; preserve deployed Neon runtime and existing dependencies | active
 D-025 | 2026-12-29 | gpt-6.3-astra | Keep local frontend and backend on the verified development branch and faithlink_test, and refuse production Auth or database targets during local startup | Current ignored local env files target production while development branch Auth is not enabled | active
 D-024 | 2026-12-29 | gpt-6.3-astra | Keep church lesson authoring under existing permissions; deny global authoring until independent platform-admin authority exists, and track learner progress per published revision | Milestone 2 requires global visibility without granting church administrators platform powers or rewriting history | active
 D-023 | 2026-12-29 | gpt-6.3-astra | Explain important technical concepts in plain FaithLink terms first, then name the engineering term in both repository agent guides | Owner explicitly requested this communication style across backend and frontend | active
