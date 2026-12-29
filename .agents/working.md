@@ -4,6 +4,7 @@
 ✅ [2026-12-29] Local frontend and guarded backend serve on localhost with development branch Auth and `faithlink_test`; next: signed-in browser check with a development-only account.
 
 ## Handoff
+- ✅ [2026-12-29] Local lesson diagnosis: API was offline when frontend showed "Can’t reach FaithLink"; restarted guarded API and Vite (5175), verified API health 200, lesson route 401 without sign-in, frontend 200. Read-only guarded query found 0 lessons and 0 published revisions in `faithlink_test`; after sign-in the page should show its separate empty state.
 - ✅ [2026-12-29] Verified dev branch br-still-poetry-b471dgdx against distinct production metadata; enabled Auth on development only. Ignored local backend/frontend Auth URLs now use that branch; backend uses `faithlink_test`. No production operation.
 - ✅ [2026-12-29] `package.json:dev` now starts `scripts/dev-local.mjs`; it checks connected test DB and branch before importing Hono. This avoids Neon CLI's expired login and missing env injection. Native HTTP adapter binds 127.0.0.1:8787; no new dependency.
 - ✅ [2026-12-29] Verified API health 200, protected lessons 401, invalid POST 400, preflight 204/CORS on Vite fallback 5175, frontend HTML 200, dev JWKS 200 with one key, script syntax checks. Browser sign-in with a development-only account remains unverified; no account created.
