@@ -1,6 +1,7 @@
 # Next Tasks — FaithLink Backend
 
 ## Completed Work
+- [x] Frontend My Church API wiring and local authenticated lesson journey implemented; production lesson deployment remains pending.
 - [x] Phases 1–3: Auth, tenancy, profiles, church CRUD, membership, JWT middleware.
 - [x] Phase 4: Learning Content — `lessons`, `lesson_completions`, CRUD routes, completion tracking, `GET /api/me/progress`, 10 tests, deployed.
 - [x] Phase 5: Bible Quiz Engine
@@ -18,7 +19,8 @@
 
 ## Active & Upcoming Work (FaithLink MVP Roadmap)
 - [x] Membership hierarchy: migration applied to production and deployed (2026-10-19).
-- [ ] Frontend: wire My Church to `/api/me`, `GET /api/churches`, church view `viewer.permissions`, members list, role labels.
+- [ ] Production learning release: reconcile/apply the new lesson and quiz schema on production with a reviewed migration, deploy the matching Neon API, verify Vercel Auth/API variables, and run signed-in smoke checks. Git push alone is not this deployment.
+- [ ] Logout revocation: design backend session-aware or denylist validation so a copied JWT stops working immediately after sign-out; current signed JWT can be replayed for roughly 15 minutes.
 - [ ] Later membership work: approval-based joining / invite codes, groups & departments with group-level roles, inactive-owner succession.
 - [ ] Phase 7: Leaderboard / Scoreboard (per FAITHLINK_MVP_ARCHITECTURE_PLAN.md §13)
   - Church & community leaderboard aggregation.

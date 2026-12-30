@@ -1,6 +1,7 @@
 # Architecture Decisions Record (ADR) — FaithLink Backend
 
 ## Active
+D-029 | 2026-12-29 | gpt-6.3-astra | Push both committed main branches to origin/main as the requested release checkpoint; defer production DB migration and Neon deploy to a guarded release task | Production neondb lacks lesson revision/progress and quiz snapshot tables, so Git push alone cannot safely activate the new API | active
 D-028 | 2026-12-29 | gpt-6.3-astra | Use Neon Auth's signed /token JWT for local API calls and mark only the newly created development test account verified | Session token is opaque and backend correctly rejects it; owner reported local reset-code trouble, so preserve backend verification and production Auth unchanged | active
 D-026 | 2026-12-29 | gpt-6.3-astra | Enable Neon Auth only on the verified development branch and connect ignored local frontend/backend settings to it | Owner explicitly approved branch-local Auth provisioning; production must remain untouched | active
 D-027 | 2026-12-29 | gpt-6.3-astra | Run the local Hono API through a guarded localhost adapter using ignored development settings | Neon CLI login expired and silently skipped branch environment injection; preserve deployed Neon runtime and existing dependencies | active
