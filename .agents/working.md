@@ -1,10 +1,10 @@
 # Working Log — Faith-Link-Backend
 
 ## Current State
-✅ [2026-12-30] Both main branches contain completed local Auth, lessons and logout work; next: production schema/API release, hosted env verification and JWT revocation design.
+✅ [2026-12-30] Backend and frontend origin/main are synchronized with the completed local Auth, lessons and logout work; next: production schema/API release, hosted env verification and JWT revocation design.
 
 ## Handoff
-- ✅ [2026-12-30] Release review: outgoing backend/frontend histories are fast-forward from origin/main; connection-string matches are placeholder test fixtures, no real credential pattern found. Production `neondb` lacks lesson_revisions, lesson_reading_progress, quiz_attempt_snapshots (0/3). Git push checkpoint only; production migration/Neon deploy remain next tasks.
+- ✅ [2026-12-30] Git push checkpoint: both origin/main branches updated and remote heads verified; working trees clean. Connection-string matches were placeholder test fixtures. Production `neondb` lacks lesson_revisions, lesson_reading_progress, quiz_attempt_snapshots (0/3); migration, Neon deploy and hosted env checks remain next tasks.
 - ✅ [2026-12-29] Dev account created through normal signup; random password stored only in ignored backend `.env.local`. Only this new dev-branch user was manually marked verified after owner's report of local reset-code trouble; backend verification rule unchanged.
 - ✅ [2026-12-29] Frontend `auth-client.ts:getApiToken` now calls Neon Auth's `/token` JWT endpoint instead of forwarding an opaque session token. Focused regression and API client tests 5/5, TypeScript, focused lint pass.
 - ✅ [2026-12-29] Live dev account sign-in succeeded; served Vite auth module has JWT call; signed JWT returned `/api/me` 200 and `/api/lessons` 200/0. Full browser UI interaction remains unverified; no lesson content seeded.
