@@ -1,7 +1,7 @@
 # Feature: Learning Content & Progress Engine (Phase 4)
 
 ## Status
-Phase 4 church foundation verified; Milestone 2 learner journey verified on guarded test database. Production migration pending.
+Phase 4 church foundation verified; Milestone 2 learner journey verified on guarded test database. Production migration applied and API deployment 13 active (2026-12-30); hosted wiring/health/CORS verified. Signed-in browser acceptance pending; production has no lessons.
 
 Milestone 2 adds global published visibility with deny-by-default global authoring, immutable published revisions, ordered KJV-reference sections, revision-specific reading positions and completion history. Older completions remain unversioned because their original content cannot be recovered.
 

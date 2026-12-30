@@ -1,6 +1,7 @@
 # Feature: Quizzes & Question Engine (Phase 5)
 
 ## Summary
+Production snapshot schema applied with `drizzle/0003_learning_quiz_release.sql` and API deployment 13 active (2026-12-30); live signed-in quiz acceptance awaits lesson/quiz content.
 Tenant-scoped quiz authoring and delivery engine for FaithLink. Supports
 multi-question quizzes with ordered answer options, role-based authoring,
 draft/published/archived status, and optional lesson linkage.

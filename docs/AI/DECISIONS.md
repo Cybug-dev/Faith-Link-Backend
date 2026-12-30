@@ -1,6 +1,9 @@
 # Architecture Decisions Record (ADR) — FaithLink Backend
 
 ## Active
+D-033 | 2026-12-30 | GPT-6 | Commit pending backend release records/migration and frontend token fix; local Lessons confirmed working by owner; no push requested | Owner requested commit and next-task summary | active
+D-032 | 2026-12-30 | GPT-6 | Fix browser auth boundary: include cookies explicitly, prefer signed session/header JWT with opaque-session endpoint fallback, and reject API calls when token acquisition fails | Owner requested fixing missing Authorization; preserve backend verification and retain underlying error as cause | active
+D-031 | 2026-12-30 | GPT-6 | Continue authorized production migration and API deployment through authenticated Neon MCP, preserving existing deployment secrets | Owner explicitly directed proceeding with existing access; terminal OAuth is independent of working connector | active
 D-029 | 2026-12-29 | gpt-6.3-astra | Push both committed main branches to origin/main as the requested release checkpoint; defer production DB migration and Neon deploy to a guarded release task | Production neondb lacks lesson revision/progress and quiz snapshot tables, so Git push alone cannot safely activate the new API | active
 D-028 | 2026-12-29 | gpt-6.3-astra | Use Neon Auth's signed /token JWT for local API calls and mark only the newly created development test account verified | Session token is opaque and backend correctly rejects it; owner reported local reset-code trouble, so preserve backend verification and production Auth unchanged | active
 D-026 | 2026-12-29 | gpt-6.3-astra | Enable Neon Auth only on the verified development branch and connect ignored local frontend/backend settings to it | Owner explicitly approved branch-local Auth provisioning; production must remain untouched | active
@@ -77,3 +80,6 @@ D-015 | 2026-12-28 | gpt-6-sol | Run church integration writes only on a dedicat
 ## ADR 013: Membership hardening ahead of Phase 7
 * **Decision**: Extend Phases 2–3 (membership/authorization) before starting Phase 7 (leaderboard). Status values `active | left | removed`: `left` users can rejoin as `member`, `removed` users cannot self-rejoin. Lost-account recovery for a primary admin is a manual support action for now.
 * **Reason**: User instruction (2026-10-19). Leaderboards and church content depend on a sound membership model.
+
+## Superseded release decisions
+D-030 | 2026-12-30 | GPT-6 | Owner authorized completing production learning release; stop deployment at expired Neon CLI authentication and request sign-in | neon me returned invalid_grant; Neon skill requires reauthentication; no production writes performed | superseded by D-031

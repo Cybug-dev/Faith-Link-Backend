@@ -19,7 +19,7 @@
 
 ## Active & Upcoming Work (FaithLink MVP Roadmap)
 - [x] Membership hierarchy: migration applied to production and deployed (2026-10-19).
-- [ ] Production learning release: reconcile/apply the new lesson and quiz schema on production with a reviewed migration, deploy the matching Neon API, verify Vercel Auth/API variables, and run signed-in smoke checks. Git push alone is not this deployment.
+- [ ] Finish production member acceptance: schema migration applied and Neon API deployment 13 active (2026-12-30); hosted Auth/API bundle settings, health and CORS verified. Owner signed-in Lessons check pending; reading/completion/quiz checks need published content (production has zero lessons).
 - [ ] Logout revocation: design backend session-aware or denylist validation so a copied JWT stops working immediately after sign-out; current signed JWT can be replayed for roughly 15 minutes.
 - [ ] Later membership work: approval-based joining / invite codes, groups & departments with group-level roles, inactive-owner succession.
 - [ ] Phase 7: Leaderboard / Scoreboard (per FAITHLINK_MVP_ARCHITECTURE_PLAN.md §13)
