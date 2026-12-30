@@ -33,6 +33,7 @@ FaithLink is a production-grade, multi-tenant digital engagement platform for ch
 `profiles`, `churches`, `church_members`, `lessons`, `lesson_completions`, `quizzes`, `quiz_questions`, `quiz_options`, `quiz_attempts`, `quiz_answers`, `user_achievements`
 
 ## Key Conventions
+- Backend ECC rule directory: none installed under `.claude/rules/` or `.agents/rules/`; apply AGENTS.md and existing code conventions.
 - Routes mounted at `/api/churches` for church-scoped resources
 - All auth via `requireAuth` → `requireTenantRole(roles[])` middleware chain
 - Service layer (`src/services/`) for multi-table transactions (introduced Phase 5)

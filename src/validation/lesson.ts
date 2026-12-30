@@ -29,12 +29,12 @@ export const createLessonSchema = z.object({
   series: z.string().trim().max(100).optional().nullable(),
   topic: z.string().trim().max(100).optional().nullable(),
   coverImageUrl: z.url().optional().nullable(),
-  sections: z.array(sectionSchema).min(1).max(100).optional(),
+  sections: z.array(sectionSchema).max(100).optional(),
   content: z
     .string({ message: "Lesson content must be a string" })
-    .min(1, "Lesson content cannot be empty")
-    .max(100000, "Lesson content exceeds 100,000 characters limit"),
-  status: z.enum(["draft", "published", "archived"]).optional().default("draft"),
+    .max(100000, "Lesson content exceeds 100,000 characters limit")
+    .default(""),
+  status: z.literal("draft").optional().default("draft"),
   orderIndex: z.number().int("Order index must be an integer").min(0).optional().default(0),
 });
 
@@ -62,10 +62,10 @@ export const updateLessonSchema = z
     series: z.string().trim().max(100).optional().nullable(),
     topic: z.string().trim().max(100).optional().nullable(),
     coverImageUrl: z.url().optional().nullable(),
-    sections: z.array(sectionSchema).min(1).max(100).optional(),
+    sections: z.array(sectionSchema).max(100).optional(),
     content: z
       .string({ message: "Lesson content must be a string" })
-      .min(1, "Lesson content cannot be empty")
+      .min(0)
       .max(100000, "Lesson content exceeds 100,000 characters limit")
       .optional(),
     status: z.enum(["draft", "published", "archived"]).optional(),

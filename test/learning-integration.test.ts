@@ -28,12 +28,14 @@ test("learner journey keeps churches and lesson revisions separate", async () =>
     await fixtures.member(churchA.id, memberA2);
     const lessonPath = `/api/churches/${churchA.id}/lessons`;
     const created = await request("POST", lessonPath, adminA, { title: "First lesson", slug: `test-${fixtures.runId}`,
-      content: "First body", category: "Life Lessons", status: "published", sections: [
+      content: "First body", category: "Life Lessons", status: "draft", sections: [
         { title: "First", body: "Read Psalm 1", scriptureReferences: ["Psalm 1:1 (KJV)"], orderIndex: 0 },
         { title: "Second", body: "Continue", scriptureReferences: [], orderIndex: 1 },
       ] });
     assert.equal(created.status, 201);
     const lessonId = created.body.lesson.id as string;
+    assert.equal((await request("GET", `/api/lessons/${lessonId}`, memberA)).status, 404);
+    assert.equal((await request("PUT", `${lessonPath}/${lessonId}`, adminA, { status: "published" })).status, 200);
     const detail = await request("GET", `/api/lessons/${lessonId}`, memberA);
     assert.equal(detail.status, 200);
     assert.equal(detail.body.revision.sections.length, 2);
@@ -62,7 +64,8 @@ test("learner journey keeps churches and lesson revisions separate", async () =>
     const legacyRead = await request("GET", `${lessonPath}/${lessonId}`, memberA);
     assert.equal(legacyRead.body.lesson.title, "First lesson");
     assert.equal(legacyRead.body.lesson.content, "Read Psalm 1\n\nContinue");
-    assert.equal((await request("GET", "/api/lessons", memberA)).body.lessons.find((item: any) => item.id === lessonId).title, "First lesson");
+    assert.equal((await request("GET", "/api/lessons", memberA)).body.lessons.find((item: any) => item.id === lessonId), undefined);
+    assert.equal((await request("GET", lessonPath, memberA)).body.lessons.find((item: any) => item.id === lessonId).title, "First lesson");
     const publish = await request("PUT", `${lessonPath}/${lessonId}`, adminA, { status: "published" });
     assert.equal(publish.status, 200);
     const revised = await request("GET", `/api/lessons/${lessonId}`, memberA);
@@ -77,6 +80,7 @@ test("learner journey keeps churches and lesson revisions separate", async () =>
     await db.insert(lessonRevisions).values({ lessonId: globalLesson.id, number: 1, status: "published", title: globalLesson.title,
       sections: [{ id: randomUUID(), title: "Global", body: "Global body", scriptureReferences: [], orderIndex: 0 }], publishedAt: new Date() });
     assert.equal((await request("GET", `/api/lessons/${globalLesson.id}`, memberB)).status, 200);
+    assert.ok((await request("GET", "/api/lessons", memberA)).body.lessons.some((item: any) => item.id === globalLesson.id));
     assert.equal((await request("POST", "/api/lessons", adminA, {})).status, 404);
     assert.notEqual(churchA.id, churchB.id);
   } finally {

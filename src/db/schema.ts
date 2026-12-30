@@ -169,12 +169,32 @@ export const lessonRevisions = pgTable("lesson_revisions", {
   topic: varchar("topic", { length: 100 }),
   coverImageUrl: text("cover_image_url"),
   sections: jsonb("sections").$type<Array<{ id: string; title: string; body: string; scriptureReferences: string[]; orderIndex: number }>>().notNull(),
+  authorId: text("author_id").references(() => profiles.userId, { onDelete: "set null" }),
+  publishedBy: text("published_by").references(() => profiles.userId, { onDelete: "set null" }),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   uniqueIndex("lesson_revisions_lesson_number_idx").on(table.lessonId, table.number),
   uniqueIndex("lesson_revisions_one_draft_idx").on(table.lessonId).where(sql`${table.status} = 'draft'`),
   check("lesson_revisions_status_valid", sql`${table.status} IN ('draft', 'published')`),
+]);
+
+/** Private original documents belong to one lesson revision, never to a public URL. */
+export const lessonDocuments = pgTable("lesson_documents", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  churchId: uuid("church_id").notNull().references(() => churches.id, { onDelete: "cascade" }),
+  lessonId: uuid("lesson_id").notNull().references(() => lessons.id, { onDelete: "cascade" }),
+  revisionId: uuid("revision_id").notNull().references(() => lessonRevisions.id, { onDelete: "cascade" }),
+  uploadedBy: text("uploaded_by").notNull().references(() => profiles.userId, { onDelete: "cascade" }),
+  objectKey: text("object_key").notNull(),
+  originalName: varchar("original_name", { length: 255 }).notNull(),
+  mediaType: varchar("media_type", { length: 100 }).notNull(),
+  byteSize: integer("byte_size").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("lesson_documents_object_key_idx").on(table.objectKey),
+  index("lesson_documents_revision_idx").on(table.revisionId),
+  index("lesson_documents_church_idx").on(table.churchId),
 ]);
 
 /** One reading position per learner and published revision. */

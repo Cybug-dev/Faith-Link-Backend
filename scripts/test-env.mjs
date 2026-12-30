@@ -81,16 +81,24 @@ async function verifySchema(connectionString) {
 
 async function main() {
   const mode = process.argv[2] ?? "check";
-  if (!["check", "generate", "migrate", "church", "quiz", "learning", "integration"].includes(mode) || process.argv.length > 3) throw new Error("Unknown guarded test command");
+  if (!["check", "generate", "migrate", "church", "quiz", "learning", "publishing", "integration"].includes(mode) || process.argv.length > 3) throw new Error("Unknown guarded test command");
   const testEnv = await verifyTestDatabase();
   if (mode !== "check") {
-    if (["church", "quiz", "learning", "integration"].includes(mode)) await verifySchema(testEnv.DATABASE_URL);
+    if (["church", "quiz", "learning", "publishing", "integration"].includes(mode)) await verifySchema(testEnv.DATABASE_URL);
+    const needsStorage = mode === "publishing" || mode === "integration";
+    const storageEnv = needsStorage ? parseEnv(readFileSync(resolve(".env.local"), "utf8")) : {};
+    if (needsStorage && (!storageEnv.AWS_ACCESS_KEY_ID || !storageEnv.AWS_SECRET_ACCESS_KEY ||
+      storageEnv.AWS_REGION !== "us-east-2" ||
+      new URL(storageEnv.AWS_ENDPOINT_URL_S3 || "invalid:").hostname !== `${TARGET.branch}.storage.c-6.us-east-2.aws.neon.tech`)) {
+      throw new Error("Publishing storage credentials must target the approved development branch");
+    }
     const commands = mode === "generate" || mode === "migrate"
       ? [["node_modules/drizzle-kit/bin.cjs", mode, "--config", "drizzle.test.config.ts"]]
-      : (mode === "integration" ? ["church", "quiz", "learning"] : [mode]).map((suite) => ["--import", "tsx", `test/${suite === "church" ? "church-integration" : suite === "quiz" ? "quiz-security-integration" : "learning-integration"}.test.ts`]);
+      : (mode === "integration" ? ["church", "quiz", "learning", "publishing"] : [mode]).map((suite) => ["--import", "tsx", `test/${suite === "church" ? "church-integration" : suite === "quiz" ? "quiz-security-integration" : suite === "publishing" ? "church-publishing-integration" : "learning-integration"}.test.ts`]);
     for (const args of commands) {
       const child = spawnSync(process.execPath, args, {
-        env: { ...process.env, ...testEnv, FAITHLINK_TEST_ENV_LOADED: "true" },
+        env: { ...process.env, ...testEnv, ...Object.fromEntries(["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_ENDPOINT_URL_S3", "AWS_REGION"]
+          .filter((key) => storageEnv[key]).map((key) => [key, storageEnv[key]])), FAITHLINK_TEST_ENV_LOADED: "true" },
         stdio: "inherit",
       });
       if (child.error) throw child.error;

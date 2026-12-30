@@ -1,7 +1,7 @@
 # Next Tasks — FaithLink Backend
 
 ## Completed Work
-- [x] Frontend My Church API wiring and local authenticated lesson journey implemented; production lesson deployment remains pending.
+- [x] Frontend My Church API wiring and local authenticated lesson journey implemented; production learning API migration/deployment completed 2026-12-30.
 - [x] Phases 1–3: Auth, tenancy, profiles, church CRUD, membership, JWT middleware.
 - [x] Phase 4: Learning Content — `lessons`, `lesson_completions`, CRUD routes, completion tracking, `GET /api/me/progress`, 10 tests, deployed.
 - [x] Phase 5: Bible Quiz Engine
@@ -19,6 +19,8 @@
 
 ## Active & Upcoming Work (FaithLink MVP Roadmap)
 - [x] Membership hierarchy: migration applied to production and deployed (2026-10-19).
+- [ ] Church publishing release: review and apply `drizzle/0004_church_lesson_documents.sql` to production, provision one private production bucket only with explicit owner approval, set backend-only storage credentials, deploy matching API/frontend, and verify pastor-to-member journey. Current implementation and guarded `faithlink_test` journey are development-only.
+- [ ] Revoke the unused development storage credential from the 2026-12-30 setup after explicit operator authorization; its ID and the active credential are stored only in ignored backend `.env.local`.
 - [ ] Finish production member acceptance: schema migration applied and Neon API deployment 13 active (2026-12-30); hosted Auth/API bundle settings, health and CORS verified. Owner signed-in Lessons check pending; reading/completion/quiz checks need published content (production has zero lessons).
 - [ ] Logout revocation: design backend session-aware or denylist validation so a copied JWT stops working immediately after sign-out; current signed JWT can be replayed for roughly 15 minutes.
 - [ ] Later membership work: approval-based joining / invite codes, groups & departments with group-level roles, inactive-owner succession.

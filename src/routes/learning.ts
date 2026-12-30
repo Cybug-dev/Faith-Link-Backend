@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { churchMembers, lessonCompletions, lessonReadingProgress, lessonRevisions, lessons, quizzes } from "../db/schema.js";
+import { churchMembers, churches, lessonCompletions, lessonReadingProgress, lessonRevisions, lessons, profiles, quizzes } from "../db/schema.js";
 import { requireAuth, type AuthContext } from "../middleware/auth.js";
 import { syncUserAchievements } from "../services/progress.js";
 
@@ -38,9 +38,8 @@ learningRouter.get("/lessons", requireAuth, async (c) => {
     .safeParse(c.req.query());
   if (!parsed.success) return c.json({ error: "Bad Request: Invalid pagination" }, 400);
   const userId = c.get("userId");
-  const churchIds = await memberChurchIds(userId);
   const rows = await db.select().from(lessons)
-    .where(and(eq(lessons.status, "published"), visibleLesson(churchIds)))
+    .where(and(eq(lessons.status, "published"), isNull(lessons.churchId)))
     .orderBy(lessons.orderIndex, lessons.createdAt)
     .limit(parsed.data.limit).offset(parsed.data.offset);
   const items = await Promise.all(rows.map(async (lesson) => {
@@ -68,13 +67,19 @@ learningRouter.get("/lessons/:lessonId", requireAuth, async (c) => {
   if (!found) return c.json({ error: "Not Found: Lesson is unavailable" }, 404);
   const [progress] = await db.select().from(lessonReadingProgress)
     .where(and(eq(lessonReadingProgress.revisionId, found.revision.id), eq(lessonReadingProgress.userId, userId))).limit(1);
+  const [church] = found.lesson.churchId ? await db.select({ name: churches.name }).from(churches)
+    .where(eq(churches.id, found.lesson.churchId)).limit(1) : [];
+  const publisherId = found.revision.publishedBy ?? found.revision.authorId ?? found.lesson.createdBy;
+  const [publisher] = await db.select({ displayName: profiles.displayName }).from(profiles)
+    .where(eq(profiles.userId, publisherId)).limit(1);
   const quizList = found.churchIds.length ? await db.select({ id: quizzes.id, churchId: quizzes.churchId }).from(quizzes)
     .where(and(eq(quizzes.lessonId, lessonId), eq(quizzes.status, "published"), isNull(quizzes.deletedAt), inArray(quizzes.churchId, found.churchIds)))
     .limit(1) : [];
   return c.json({ lesson: { id: found.lesson.id, title: found.revision.title, summary: found.revision.summary,
     category: found.revision.category, series: found.revision.series, topic: found.revision.topic,
     coverImageUrl: found.revision.coverImageUrl, scope: found.lesson.churchId ? "church" : "global",
-    churchId: found.lesson.churchId }, revision: found.revision, progress: progress ?? null, quiz: quizList[0] ?? null });
+    churchId: found.lesson.churchId, churchName: church?.name ?? null,
+    publisherName: publisher?.displayName ?? null }, revision: found.revision, progress: progress ?? null, quiz: quizList[0] ?? null });
 });
 
 learningRouter.put("/lessons/:lessonId/progress", requireAuth, async (c) => {

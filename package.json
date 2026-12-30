@@ -7,21 +7,27 @@
     "test:church": "node scripts/test-env.mjs church",
     "test:quiz-security": "node scripts/test-env.mjs quiz",
     "test:learning": "node scripts/test-env.mjs learning",
+    "test:publishing": "node scripts/test-env.mjs publishing",
     "test:integration": "node scripts/test-env.mjs integration"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1199.0",
+    "@aws-sdk/s3-request-presigner": "^3.1199.0",
     "@neon/config": "^1.8.2",
     "@neon/env": "^1.4.7",
     "@neon/functions": "^0.11.0",
     "drizzle-orm": "^0.45.3",
-    "hono": "^4.13.13",
+    "hono": "^4.13.26",
     "jose": "^6.2.12",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
-    "zod": "^4.6.5"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
+    "jszip": "^3.10.2",
     "tsx": "^4.23.15"
   }
 }

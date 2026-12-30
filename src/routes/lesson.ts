@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { eq, and, ne, asc, desc, inArray } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { lessons, lessonCompletions, lessonRevisions, lessonReadingProgress } from "../db/schema.js";
+import { lessons, lessonCompletions, lessonRevisions, lessonReadingProgress, lessonDocuments } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { requireTenantRole, requireChurchPermission, type TenantContext } from "../middleware/tenant.js";
 import { hasPermission } from "../services/church-permissions.js";
@@ -12,6 +12,8 @@ import {
 } from "../validation/lesson.js";
 import { syncUserAchievements } from "../services/progress.js";
 import { createChurchLesson, updateChurchLesson } from "../services/lesson-authoring.js";
+import { boundedFormData, deleteOriginal, DocumentError, extractDocument, signedDownload, uploadOriginal } from "../services/lesson-documents.js";
+import { z } from "zod";
 
 export const lessonRouter = new Hono<TenantContext>();
 
@@ -125,6 +127,9 @@ lessonRouter.get("/:id/lessons/:lessonId", requireAuth, requireTenantRole(ALL_ME
       .where(and(eq(lessonRevisions.lessonId, lessonId), eq(lessonRevisions.status, "published")))
       .orderBy(desc(lessonRevisions.number)).limit(1);
     if (!canManage && !latestRevision) return c.json({ error: "Not Found: Lesson not found in this church" }, 404);
+    const [draftRevision] = canManage ? await db.select().from(lessonRevisions)
+      .where(and(eq(lessonRevisions.lessonId, lessonId), eq(lessonRevisions.status, "draft")))
+      .limit(1) : [];
     const [completion] = await db
       .select()
       .from(lessonCompletions)
@@ -142,6 +147,8 @@ lessonRouter.get("/:id/lessons/:lessonId", requireAuth, requireTenantRole(ALL_ME
         summary: latestRevision.summary, category: latestRevision.category,
         series: latestRevision.series, topic: latestRevision.topic, coverImageUrl: latestRevision.coverImageUrl,
         content: latestRevision.sections.map((section) => section.body).join("\n\n") } : lesson,
+      draftRevision: canManage ? draftRevision ?? null : undefined,
+      publishedRevision: canManage ? latestRevision ?? null : undefined,
       isCompleted: Boolean(completion),
       completedAt: completion?.completedAt ? completion.completedAt.toISOString() : null,
     });
@@ -218,6 +225,7 @@ lessonRouter.post("/:id/lessons", requireAuth, requireChurchPermission("lessons.
  */
 lessonRouter.put("/:id/lessons/:lessonId", requireAuth, requireChurchPermission("lessons.manage"), async (c) => {
   const churchId = c.get("churchId");
+  const userId = c.get("userId");
   const lessonId = c.req.param("lessonId");
   const rawBody = await c.req.json().catch(() => null);
 
@@ -278,7 +286,7 @@ lessonRouter.put("/:id/lessons/:lessonId", requireAuth, requireChurchPermission(
       }
     }
 
-    const updatedLesson = await updateChurchLesson(churchId, lessonId, updateData);
+    const updatedLesson = await updateChurchLesson(churchId, lessonId, userId, updateData);
 
     return c.json({
       message: "Lesson updated successfully",
@@ -292,6 +300,99 @@ lessonRouter.put("/:id/lessons/:lessonId", requireAuth, requireChurchPermission(
     return c.json({ error: "Internal Server Error: Failed to update lesson" }, 500);
   }
 });
+
+/** Import an original into a draft only after extracting safe, editable plain text. */
+lessonRouter.post("/:id/lessons/:lessonId/documents", requireAuth, requireChurchPermission("lessons.manage"), async (c) => {
+  const churchId = c.get("churchId");
+  const lessonId = c.req.param("lessonId");
+  const userId = c.get("userId");
+  if (!lessonIdParamSchema.safeParse({ id: churchId, lessonId }).success) return c.json({ error: "Invalid lesson ID" }, 400);
+  let key: string | undefined;
+  try {
+    const form = await boundedFormData(c.req.raw);
+    const file = form.get("file");
+    if (!(file instanceof File)) throw new DocumentError("Choose a PDF or DOCX file");
+    const extracted = await extractDocument(file);
+    const [owned] = await db.select({ id: lessons.id }).from(lessons)
+      .where(and(eq(lessons.id, lessonId), eq(lessons.churchId, churchId))).limit(1);
+    if (!owned) return c.json({ error: "Lesson not found in this church" }, 404);
+    key = await uploadOriginal(churchId, lessonId, extracted.bytes, extracted.mediaType);
+    const outcome = await db.transaction(async (tx) => {
+      const [lesson] = await tx.select().from(lessons)
+        .where(and(eq(lessons.id, lessonId), eq(lessons.churchId, churchId))).limit(1).for("update");
+      if (!lesson) throw new DocumentError("Lesson not found in this church");
+      const [draft] = await tx.select().from(lessonRevisions)
+        .where(and(eq(lessonRevisions.lessonId, lessonId), eq(lessonRevisions.status, "draft"))).limit(1);
+      let revisionId: string;
+      if (draft) {
+        await tx.update(lessonRevisions).set({ sections: extracted.sections, authorId: userId })
+          .where(eq(lessonRevisions.id, draft.id));
+        revisionId = draft.id;
+      } else {
+        const [latest] = await tx.select({ number: lessonRevisions.number }).from(lessonRevisions)
+          .where(eq(lessonRevisions.lessonId, lessonId)).orderBy(desc(lessonRevisions.number)).limit(1);
+        const [created] = await tx.insert(lessonRevisions).values({ lessonId, number: (latest?.number ?? 0) + 1,
+          status: "draft", title: lesson.title, summary: lesson.summary, category: lesson.category,
+          series: lesson.series, topic: lesson.topic, coverImageUrl: lesson.coverImageUrl,
+          sections: extracted.sections, authorId: userId }).returning({ id: lessonRevisions.id });
+        revisionId = created.id;
+      }
+      await tx.update(lessons).set({ content: extracted.sections.map((section) => section.body).join("\n\n"),
+        updatedAt: new Date() }).where(eq(lessons.id, lessonId));
+      const [document] = await tx.insert(lessonDocuments).values({ churchId, lessonId, revisionId,
+        uploadedBy: userId, objectKey: key!, originalName: extracted.name,
+        mediaType: extracted.mediaType, byteSize: extracted.bytes.length }).returning();
+      return { revisionId, document };
+    });
+    return c.json({ revisionId: outcome.revisionId, document: { id: outcome.document.id,
+      originalName: outcome.document.originalName, byteSize: outcome.document.byteSize },
+      sections: extracted.sections }, 201);
+  } catch (error) {
+    if (key) await deleteOriginal(key).catch((cleanupError) => console.error("Orphan document cleanup failed", cleanupError));
+    if (error instanceof DocumentError) return c.json({ error: error.message }, 400);
+    console.error("Lesson document import failed", error);
+    return c.json({ error: "Document import failed. The draft was not changed." }, 500);
+  }
+});
+
+lessonRouter.get("/:id/lessons/:lessonId/documents", requireAuth, requireTenantRole(ALL_MEMBER_ROLES), async (c) => {
+  const churchId = c.get("churchId");
+  const lessonId = c.req.param("lessonId");
+  if (!lessonIdParamSchema.safeParse({ id: churchId, lessonId }).success) return c.json({ error: "Invalid lesson ID" }, 400);
+  const canManage = hasPermission(c.get("memberRole"), "lessons.manage");
+  const [lesson] = await db.select({ status: lessons.status }).from(lessons)
+    .where(and(eq(lessons.id, lessonId), eq(lessons.churchId, churchId))).limit(1);
+  if (!lesson || (!canManage && lesson.status !== "published")) return c.json({ error: "Lesson unavailable" }, 404);
+  const documents = await db.select({ id: lessonDocuments.id, originalName: lessonDocuments.originalName,
+    byteSize: lessonDocuments.byteSize, revisionId: lessonDocuments.revisionId,
+    revisionStatus: lessonRevisions.status }).from(lessonDocuments)
+    .innerJoin(lessonRevisions, eq(lessonDocuments.revisionId, lessonRevisions.id))
+    .where(and(eq(lessonDocuments.churchId, churchId), eq(lessonDocuments.lessonId, lessonId),
+      canManage ? undefined : eq(lessonRevisions.status, "published")));
+  return c.json({ documents });
+});
+
+lessonRouter.get("/:id/lessons/:lessonId/documents/:documentId/download", requireAuth,
+  requireTenantRole(ALL_MEMBER_ROLES), async (c) => {
+    const churchId = c.get("churchId");
+    const lessonId = c.req.param("lessonId");
+    const documentId = c.req.param("documentId");
+    if (!lessonIdParamSchema.safeParse({ id: churchId, lessonId }).success || !z.string().uuid().safeParse(documentId).success) {
+      return c.json({ error: "Invalid document ID" }, 400);
+    }
+    const canManage = hasPermission(c.get("memberRole"), "lessons.manage");
+    const [row] = await db.select({ key: lessonDocuments.objectKey, lessonStatus: lessons.status,
+      revisionStatus: lessonRevisions.status }).from(lessonDocuments)
+      .innerJoin(lessons, eq(lessonDocuments.lessonId, lessons.id))
+      .innerJoin(lessonRevisions, eq(lessonDocuments.revisionId, lessonRevisions.id))
+      .where(and(eq(lessonDocuments.id, documentId), eq(lessonDocuments.churchId, churchId),
+        eq(lessonDocuments.lessonId, lessonId), eq(lessons.churchId, churchId))).limit(1);
+    if (!row || (!canManage && (row.lessonStatus !== "published" || row.revisionStatus !== "published"))) {
+      return c.json({ error: "Document unavailable" }, 404);
+    }
+    try { return c.json({ url: await signedDownload(row.key), expiresInSeconds: 300 }); }
+    catch (error) { console.error("Document signing failed", error); return c.json({ error: "Document temporarily unavailable" }, 503); }
+  });
 
 /**
  * POST /api/churches/:id/lessons/:lessonId/complete

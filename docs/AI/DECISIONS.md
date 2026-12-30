@@ -1,7 +1,10 @@
 # Architecture Decisions Record (ADR) — FaithLink Backend
 
 ## Active
-D-033 | 2026-12-30 | GPT-6 | Commit pending backend release records/migration and frontend token fix; local Lessons confirmed working by owner; no push requested | Owner requested commit and next-task summary | active
+D-038 | 2026-12-30 | gpt-6-sol | Preflight DOCX by counting actual streamed decompression with a 25 MB aggregate and ten-second deadline before Mammoth text extraction | Code review found forged ZIP size headers could bypass metadata-only limits and exhaust memory | active
+D-037 | 2026-12-30 | gpt-6-sol | Keep global catalogue global-only; create church lessons as drafts and preserve published revisions while editing; store private originals by revision with five-minute signed reads | Owner required separate discovery, review before publication, history safety and church-only access; 60-second storage links expired immediately in guarded test | active
+D-036 | 2026-12-30 | gpt-6-sol | Create exactly one private `church-lesson-documents` bucket on development branch only; keep app downloads behind church membership checks | Owner explicitly approved this resource and constrained branch, access and Free plan | active
+D-034 | 2026-12-30 | GPT-6 | Diagnose production instability read-only before resizing or changing infrastructure; prioritize undeployed token fix and browser Auth evidence | Owner requested deep server diagnosis; sampled 401 occurs before DB with no connection pressure or blocking | active
 D-032 | 2026-12-30 | GPT-6 | Fix browser auth boundary: include cookies explicitly, prefer signed session/header JWT with opaque-session endpoint fallback, and reject API calls when token acquisition fails | Owner requested fixing missing Authorization; preserve backend verification and retain underlying error as cause | active
 D-031 | 2026-12-30 | GPT-6 | Continue authorized production migration and API deployment through authenticated Neon MCP, preserving existing deployment secrets | Owner explicitly directed proceeding with existing access; terminal OAuth is independent of working connector | active
 D-029 | 2026-12-29 | gpt-6.3-astra | Push both committed main branches to origin/main as the requested release checkpoint; defer production DB migration and Neon deploy to a guarded release task | Production neondb lacks lesson revision/progress and quiz snapshot tables, so Git push alone cannot safely activate the new API | active
@@ -83,3 +86,8 @@ D-015 | 2026-12-28 | gpt-6-sol | Run church integration writes only on a dedicat
 
 ## Superseded release decisions
 D-030 | 2026-12-30 | GPT-6 | Owner authorized completing production learning release; stop deployment at expired Neon CLI authentication and request sign-in | neon me returned invalid_grant; Neon skill requires reauthentication; no production writes performed | superseded by D-031
+
+D-033 | 2026-12-30 | GPT-6 | Commit pending backend release records/migration and frontend token fix; local Lessons confirmed working by owner; no push requested | Owner requested commit and next-task summary | completed; superseded by D-034
+
+## Pending product direction
+D-035 | 2026-12-30 | GPT-6 | Owner proposes reserving main Lessons for FaithLink global content and church lessons for church portals; compare with explicitly separated source tabs before implementation | Current learner API mixes accessible global/church lessons; church publishing UI absent; discussion only, no scope change implemented | proposed
