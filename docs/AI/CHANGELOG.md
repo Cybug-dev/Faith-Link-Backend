@@ -97,3 +97,9 @@
 - Lessons now admin + pastor only. CORS allows PATCH.
 - Fixed: unique-violation detection (Drizzle wraps pg errors in `cause`), so duplicate slug/transfer/join return 409, not 500.
 - Verified on temp branch: all suites, DB constraint checks, 13-step end-to-end service run. Not yet applied to production or deployed.
+
+## 2026-12-31 - Church publishing production release
+- Owner approved production storage and release after explanation; migration 0004 applied atomically to existing production neondb; document table/indexes and revision attribution verified.
+- Created exactly one private church-lesson-documents bucket; API 14 deployed using Neon-injected backend storage credentials and inherited settings/secrets. Verified package includes PDF worker.
+- Frontend publishing commit 094b608 pushed to origin/main and hosted. Source/packaged guarded publishing journeys and 21 frontend tests/build passed; live health/auth guards/CORS, private storage and hosted production wiring verified.
+- No new project, branch, compute, credential or sample content. Signed-in pastor/member acceptance requires real published content; hard parser CPU timeout and concurrent-editor protection remain follow-up.

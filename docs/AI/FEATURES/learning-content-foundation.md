@@ -1,9 +1,9 @@
 # Feature: Learning Content & Progress Engine (Phase 4)
 
 ## Status
-Phase 4 church foundation verified; Milestone 2 learner journey verified on guarded test database. Production migration applied and API deployment 13 active (2026-12-30); hosted wiring/health/CORS verified. Signed-in browser acceptance pending; production has no lessons.
+Phase 4 church foundation verified; Milestone 2 learner journey verified on guarded test database. Production migrations through 0004 applied and API deployment 14 active (2026-12-31); hosted wiring/health/auth guards/CORS verified. Signed-in browser acceptance pending; production has no lessons.
 
-Church publishing extension (2026-12-30): development `faithlink_test` verified draft-first admin/pastor authoring, private PDF/DOCX imports, editable sections, immutable publication, member reading and church-only discovery. Production schema/API/storage remain unchanged; `drizzle/0004_church_lesson_documents.sql` is applied to `faithlink_test` only.
+Church publishing extension released (2026-12-31): migration 0004 and one private production bucket are live with owner approval; Neon injects backend-only storage access. Source and packaged guarded PDF/DOCX journeys passed; frontend 094b608 is pushed and hosted with publishing controls and production wiring. Signed-in production pastor/member acceptance remains pending.
 
 Milestone 2 adds global published visibility with deny-by-default global authoring, immutable published revisions, ordered KJV-reference sections, revision-specific reading positions and completion history. Older completions remain unversioned because their original content cannot be recovered.
 

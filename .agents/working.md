@@ -1,46 +1,44 @@
-# Working Log — Faith-Link-Backend
+# Working Log - Faith-Link-Backend
 
 ## Current State
-[2026-12-30] Church lesson publishing implemented and guarded tests passed on development; next is a separately reviewed production release. Production remains unchanged.
+[2026-12-31] ✅ Church publishing live: production migration 0004, private bucket, API deployment 14; frontend 094b608 pushed and hosted. Next: signed-in pastor/member acceptance with real content.
 
 ## Handoff
-- [2026-12-30] ✅ Final verification: `src/routes/lesson.ts` and `src/services/lesson-documents.ts` own import/download; `src/services/lesson-authoring.ts` owns revisions; `drizzle/0004_church_lesson_documents.sql` was applied to development `faithlink_test` only. Frontend portal/editor and shared reader are complete.
-- Private bucket `church-lesson-documents` exists only on development branch `br-still-poetry-b471dgdx`; small PDF signed upload/download 200, unsigned GET 403. Backend-only storage credentials are in ignored `.env.local`; production has no bucket or schema migration.
-- Guarded publishing integration passed: admin/pastor draft, PDF/DOCX import, section edit/order, publication, member reader/completion/history, and authorized/unauthorized document URLs. PDF.js printed a standard font warning but extracted text.
-- Guarded publishing, learning and church integration suites passed; backend TypeScript and production dependency audit passed. Frontend church/reader suite passed 21 tests; targeted lint, TypeScript and build passed. No browser visual inspection tool available.
-- Existing production release: migration 0003 applied to production and API deployment 13 active; prior frontend auth fix `637d9a8` pushed. No content seeded. Signed-in production browser acceptance remains pending.
-- Do not re-read: managed-auth.md, email-verification docs, completed Phase 0–6 implementation areas.
+- Production: br-soft-butterfly-b482q79w / neondb; migration drizzle/0004_church_lesson_documents.sql applied atomically; four document indexes and both attribution columns verified.
+- Exactly one private production church-lesson-documents bucket; Neon injects backend-only storage credentials. Signed request to absent key returned 404; unsigned returned 403. No new credential, branch, project, compute or sample content.
+- API deployment 14 active with inherited settings/secrets. Health 200; lesson/import auth guards 401; hosted-origin CORS 204. Verified package includes pdf.worker.mjs alongside index.mjs.
+- Frontend ../Faith-Link-Web-App: 094b608 pushed; hosted publishing controls, PDF/DOCX inputs and production API/Auth URLs verified. Local build uses ignored development URLs; do not deploy that local dist.
+- Anchors: src/routes/lesson.ts import/download; src/services/lesson-documents.ts:storage; src/services/lesson-authoring.ts:updateChurchLesson revisions. Release verified; no partial application code.
+- Do not re-read: managed-auth.md, email-verification docs, completed Phase 0-6 implementation areas; source and packaged publishing journeys passed this release.
 
 ## Open risks
-- [2026-12-30] ✅ Review found DOCX central-directory size fields can lie; actual streamed decompression now has byte and time bounds, and a forged-header test passes. | handled
-- No production release of church publishing: production requires separately reviewed migration, private bucket and backend-only storage credentials before API deployment.
-- Uploaded ZIP/PDF parsing has byte/page/archive-size bounds; a hard CPU timeout is not yet implemented. | unhandled
-- Storage's 60-second signed URL expired immediately despite a current signing timestamp; five-minute expiry passed on development. | handled provisionally; monitor
-- A newly issued development credential was lost during tooling setup and a second active credential was stored. The unused credential ID is recorded only in ignored backend `.env.local` for authorized revocation. | unhandled
-- Concurrent editors can overwrite the same draft without a version precondition. | unhandled
-- `localhost:5173` remains in deployed CORS allowlist; remove before public launch. | needs decision
+- Uploaded ZIP/PDF parsing has byte/page/archive-size bounds; hard CPU timeout is not implemented. | unhandled
+- Concurrent editors can overwrite a draft without a version precondition. | unhandled
+- Unused development credential awaits explicitly authorized revocation; identifier only in ignored .env.local. | unhandled
+- Five-minute signed links passed development; 60-second links expired immediately there. | handled provisionally; monitor
+- localhost:5173 remains in deployed CORS allowlist; remove before public launch after decision. | needs decision
 
 ## Tasks
-### [2026-12-30] Church lesson publishing | gpt-6-sol
-- Files: `src/{routes,services,db,validation}`, migration 0004, guarded tests, `tasks/*`; frontend church portal/editor and progress/registry.
-- Goal/change: church-only draft authoring, private PDF/DOCX import, revision publication and member reading; keep global catalogue separate.
-- Status: implementation, guarded journey, review and docs complete; production release is separate.
-- Verification: publishing, learning and church suites; frontend 21 tests, lint/typecheck/build; backend typecheck and production dependency audit.
-- Notes: production untouched; hard parser CPU timeout and stale-editor conflict protection remain limitations.
+### [2026-12-31] Production publishing release | GPT-6
+- Files: working/archive, decisions, next tasks, changelog, learning feature notes; frontend progress. Goal/change: release owner-approved existing publishing implementation.
+- Status: migration/bucket/API live; frontend pushed and hosted. No source edits or new credentials; production content unchanged.
+- Verification: source and standalone packaged guarded publishing journeys; frontend 21 tests/build; live schema/indexes, private storage, API auth/health/CORS and hosted bundle wiring.
+- Notes: signed-in real-content acceptance remains; source/security self-check found no source changes, secrets in files or unrelated edits. Existing parser/concurrent-editor limits remain.
 
-### [2026-12-30] Production learning release | GPT-6
-- Files: production migration, working/archive/decisions/next tasks, learning/quiz feature notes; frontend docs/progress.md.
-- Goal/change: release reviewed schema atomically and deploy matching API through MCP with inherited secrets.
-- Status: released; verification: rehearsal rollback, schema/index checks, deployment 13, hosted bundle/health/auth guard/CORS passed.
-- Notes: signed-in browser/content acceptance pending; guarded regression setup previously timed out. No production content seeded.
+### [2026-12-30] Church lesson publishing | gpt-6-sol
+- Files: src/{routes,services,db,validation}, migration 0004, guarded tests, tasks/*; frontend portal/editor and reader.
+- Goal/change: church-only draft authoring, private PDF/DOCX import, immutable revisions and member reading; global catalogue stays separate.
+- Status: implementation/review complete; released 2026-12-31.
+- Verification: publishing, learning/church suites; frontend 21 tests, lint/typecheck/build; backend typecheck and production dependency audit.
+- Notes: DOCX actual decompression capped at 25 MB/ten seconds after forged-header review; hard parser CPU timeout and stale-editor protection remain limitations.
 
 ### Older
-- ✅ [2026-12-29] Learning & Quiz architecture audit and planning skills; detailed entry archived.
-- ✅ [2026-10-13] Phase 6 results, progress and achievements; detailed entry archived.
-- ✅ Phases 1–5: Auth, tenancy, profiles, RBAC, learning foundation, quiz engine.
+- ✅ [2026-12-30] Production learning migration 0003 and API deployment 13; full entry archived.
+- ✅ [2026-12-29] Learning/Quiz architecture audit and planning skills; detailed entry archived.
+- ✅ Phases 0-6: Auth, tenancy, profiles, roles, learning, quizzes, results/progress/achievements.
 
 ## Edge cases
-- Production has no published lessons | full hosted reader/quiz journey cannot be exercised | unhandled.
-- Scanned PDF has no readable text | import rejected with manual-entry guidance | handled.
-- Invalid/oversized/legacy DOC/expanded DOCX | import rejected before durable write | handled.
+- Production has zero lessons | full signed-in hosted reader/quiz journey needs real published content | unhandled.
+- Scanned PDF has no readable text | rejected with manual-entry guidance | handled.
+- Invalid/oversized/legacy DOC/expanded DOCX | rejected before durable write | handled.
 - Cross-church/private draft document reads | no signed URL issued | handled.
